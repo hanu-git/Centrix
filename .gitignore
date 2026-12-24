@@ -1,5 +1,19 @@
-server/src/main/resources/application-local.yml
-server/src/main/resources/application-local.yaml
+# Dependencies
+node_modules/
+
+# Build output
+client/dist/
+server/target/
+
+# Local configuration (may contain credentials)
+application-local.yml
+application-local.yaml
+application-local.properties
+.env
+.env.*
+!.env.example
+
+# Runtime uploads
 server/uploads/
 
 # Phone app web files

@@ -65,6 +65,10 @@ Invoice files and payment proofs accept PDF, PNG, JPG, and WebP files up to 10 M
 
 `mvn clean install` by itself builds and installs the project but does not start the web server; the fully qualified Spring Boot Maven plugin goal is included above to start it after the build.
 
+## Run the backend tests
+
+Run `mvn test` from the `server` directory. The API tests start their own temporary PostgreSQL, so they need neither Docker nor your local database, and they never touch its data. Maven downloads that PostgreSQL the first time.
+
 ## Start the frontend
 
 In a second terminal:

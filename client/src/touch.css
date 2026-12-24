@@ -31,7 +31,9 @@ body { padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--in
   .ticket-number, .ticket-meta, .status-pill, .metric-card span, .staff-note small, .conversation-meta,
   .conversation-meta strong, .conversation-reply-context, .response-pending, .empty-conversation,
   .assignment-row label, .assigned-label, .external-assignee-form label, .vendor-details, .employee-row small,
-  .completion-confirmed small, .account-type-badge, .service-count, .floating-note { font-size: 12px; }
+  .completion-confirmed small, .account-type-badge, .service-count, .floating-note,
+  .invoice-status, .invoice-paid-row small, .invoice-summary, .invoice-documents > strong, .invoice-documents > small,
+  .invoice-form-grid label, .invoice-form-hint, .invoice-list-heading span, .invoice-audit { font-size: 12px; }
   .form-intro, .pending-card .form-intro, .auth-form label, .form-error, .form-success, .profile-summary strong,
   .service-card p, .account-type-fieldset legend, .customer-shortcuts a, .text-action, .completed-ticket-toggle,
   .completion-choice p, .completion-confirmed, .completion-form > strong, .ticket-conversation > strong,
@@ -40,14 +42,15 @@ body { padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--in
   .account-panel p, .privacy-link, .delete-account-summary { font-size: 13px !important; }
   .ticket-card > p, .staff-note p, .conversation-message-row p, .employee-row strong, .account-type-option strong,
   .submit-button, .rating-options span { font-size: 14px; }
-  .service-card h3, .ticket-card-heading h3 { font-size: 15px; }
+  .service-card h3, .ticket-card-heading h3, .invoice-card-heading h3, .invoice-create-form h3, .invoice-list-heading h3 { font-size: 15px; }
   .story-footer { display: none; }
 
   /* iOS zooms the page when a field with text under 16px gets focus. */
   .page-shell input:not([type="radio"]):not([type="checkbox"]), .page-shell select, .page-shell textarea { font-size: 16px !important; }
 
   .submit-button, .small-button, .header-signout, .mode-switch button, .signup-kind-switch button,
-  .customer-shortcuts a, .completed-ticket-toggle, .text-action, .privacy-link, .brand, .page-shell select { min-height: 44px; }
+  .customer-shortcuts a, .completed-ticket-toggle, .text-action, .privacy-link, .brand, .page-shell select,
+  .invoice-form-grid input { min-height: 44px; }
   .text-action, .privacy-link { display: inline-flex; align-items: center; gap: 4px; }
   .form-column > .privacy-link { display: flex; justify-content: center; }
   .service-card .text-action { margin-top: 4px; }

@@ -31,8 +31,9 @@ class AccountDeletionServiceTest {
     private final CustomerTicketFeedbackRepository feedback = mock(CustomerTicketFeedbackRepository.class);
     private final NotificationOutboxRepository notifications = mock(NotificationOutboxRepository.class);
     private final AttendanceRecordRepository attendance = mock(AttendanceRecordRepository.class);
+    private final PaymentProofEraser paymentProofs = mock(PaymentProofEraser.class);
     private final AccountDeletionService service = new AccountDeletionService(
-            users, tickets, notes, feedback, notifications, attendance, encoder);
+            users, tickets, notes, feedback, notifications, attendance, paymentProofs, encoder);
     private User user;
 
     @BeforeEach
@@ -59,6 +60,7 @@ class AccountDeletionServiceTest {
         verify(notes).deleteForRequester(7L);
         verify(feedback).eraseTextBy(7L);
         verify(notifications).deleteForUser(7L, EMAIL);
+        verify(paymentProofs).erase(7L);
     }
 
     @Test
@@ -67,7 +69,7 @@ class AccountDeletionServiceTest {
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("Password is incorrect");
 
         assertThat(user.getEmail()).isEqualTo(EMAIL);
-        verifyNoInteractions(tickets, notes, feedback, notifications);
+        verifyNoInteractions(tickets, notes, feedback, notifications, paymentProofs);
     }
 
     @Test

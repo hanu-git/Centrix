@@ -25,6 +25,7 @@ public class AccountDeletionService {
     private final CustomerTicketFeedbackRepository feedback;
     private final NotificationOutboxRepository notifications;
     private final AttendanceRecordRepository attendance;
+    private final PaymentProofEraser paymentProofs;
     private final PasswordEncoder passwordEncoder;
 
     public AccountDeletionService(
@@ -34,6 +35,7 @@ public class AccountDeletionService {
             CustomerTicketFeedbackRepository feedback,
             NotificationOutboxRepository notifications,
             AttendanceRecordRepository attendance,
+            PaymentProofEraser paymentProofs,
             PasswordEncoder passwordEncoder) {
         this.users = users;
         this.tickets = tickets;
@@ -41,6 +43,7 @@ public class AccountDeletionService {
         this.feedback = feedback;
         this.notifications = notifications;
         this.attendance = attendance;
+        this.paymentProofs = paymentProofs;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -63,6 +66,7 @@ public class AccountDeletionService {
         notifications.deleteForUser(userId, email);
         tickets.eraseRequester(userId);
         tickets.unassignUnfinished(userId);
+        paymentProofs.erase(userId);
         attendance.findFirstByEmployeeIdAndClockOutAtIsNullOrderByClockInAtDesc(userId)
                 .ifPresent(AttendanceRecord::clockOut);
         user.erasePersonalDetails(passwordEncoder.encode(UUID.randomUUID().toString()));

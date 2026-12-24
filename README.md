@@ -109,7 +109,7 @@ The app ID is `com.centrixfacilities.app`. It cannot change after the first stor
 
 ### Account deletion
 
-Everyone can delete their own account under **Your account** at the bottom of the page. `<website>/#delete-account` leads straight there, and is the link to give Google Play. Deletion erases the person's name, email, phone and property, and for customers also the text, messages and notification emails on their tickets. An anonymous record of each ticket stays: service, dates, status, rating and who was assigned. Unfinished customer tickets are canceled. An employee's unfinished tickets become unassigned, and their hours and notes stay without a name. The last super admin cannot delete their account. Invoice records and uploaded invoice files are not erased.
+Everyone can delete their own account under **Your account** at the bottom of the page. `<website>/#delete-account` leads straight there, and is the link to give Google Play. Deletion erases the person's name, email, phone and property, and for customers also the text, messages and notification emails on their tickets. An anonymous record of each ticket stays: service, dates, status, rating and who was assigned. Unfinished customer tickets are canceled. An employee's unfinished tickets become unassigned, and their hours and notes stay without a name. The last super admin cannot delete their account. Payment references and payment screenshots the customer sent are erased too. The invoices themselves stay as business records.
 
 ## Login security and production settings
 

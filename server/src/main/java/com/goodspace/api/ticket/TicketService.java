@@ -1,7 +1,5 @@
 package com.goodspace.api.ticket;
 
-import com.goodspace.api.notification.NotificationOutbox;
-import com.goodspace.api.notification.NotificationOutboxRepository;
 import com.goodspace.api.user.AccountStatus;
 import com.goodspace.api.user.User;
 import com.goodspace.api.user.UserRepository;
@@ -26,14 +24,14 @@ public class TicketService {
     private final TicketNoteRepository notes;
     private final CustomerTicketFeedbackRepository customerFeedback;
     private final UserRepository users;
-    private final NotificationOutboxRepository notifications;
+    private final TicketNotifications notifications;
 
     public TicketService(
             ServiceTicketRepository tickets,
             TicketNoteRepository notes,
             CustomerTicketFeedbackRepository customerFeedback,
             UserRepository users,
-            NotificationOutboxRepository notifications) {
+            TicketNotifications notifications) {
         this.tickets = tickets;
         this.notes = notes;
         this.customerFeedback = customerFeedback;
@@ -50,6 +48,7 @@ public class TicketService {
                 request.requesterPhone().trim(),
                 request.serviceName().trim(),
                 request.requestDetails().trim()));
+        notifications.opened(ticket);
         return view(ticket);
     }
 
@@ -86,10 +85,16 @@ public class TicketService {
             ServiceTicket saved = tickets.saveAndFlush(ticket);
             notes.saveAndFlush(new TicketNote(
                     saved, actor, customerMessage, true, saved.getStatus(), true, null));
+            notifications.statusChangedByStaff(saved);
             return view(saved);
         }
+        boolean changed = ticket.getStatus() != request.status();
         ticket.setStatus(request.status());
-        return view(tickets.save(ticket));
+        ServiceTicket saved = tickets.save(ticket);
+        if (changed) {
+            notifications.statusChangedByStaff(saved);
+        }
+        return view(saved);
     }
 
     @Transactional
@@ -107,7 +112,9 @@ public class TicketService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That status update is not available for this request.");
         }
         ticket.setStatus(status);
-        return customerView(tickets.save(ticket));
+        ServiceTicket saved = tickets.save(ticket);
+        notifications.customerCanceled(saved);
+        return customerView(saved);
     }
 
     @Transactional
@@ -131,6 +138,7 @@ public class TicketService {
             tickets.saveAndFlush(ticket);
             customerFeedback.saveAndFlush(new CustomerTicketFeedback(
                     ticket, requester, FeedbackAction.CONFIRMED, request.rating(), cleanFeedback(request.feedback())));
+            notifications.customerConfirmed(ticket, cleanFeedback(request.feedback()));
         } else if (request.action() == FeedbackAction.REOPENED) {
             String feedback = cleanFeedback(request.feedback());
             if (feedback == null || feedback.isBlank()) {
@@ -140,6 +148,7 @@ public class TicketService {
             tickets.saveAndFlush(ticket);
             customerFeedback.saveAndFlush(new CustomerTicketFeedback(
                     ticket, requester, FeedbackAction.REOPENED, null, feedback));
+            notifications.customerReopened(ticket, feedback);
         } else {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose whether to confirm or reopen the ticket.");
         }
@@ -150,13 +159,10 @@ public class TicketService {
     public TicketView assignEmployee(long ticketId, long employeeId) {
         ServiceTicket ticket = ticketById(ticketId);
         User employee = approvedEmployee(employeeId);
+        boolean employeeChanged = isNewEmployee(ticket, employee);
         ticket.assignTo(employee);
         ServiceTicket saved = tickets.saveAndFlush(ticket);
-        notifications.save(new NotificationOutbox(
-                saved,
-                employee.getEmail(),
-                "Centrix ticket assigned: #" + saved.getId(),
-                assignmentMessage(saved)));
+        notifications.assigned(saved, false, employeeChanged);
         return view(saved);
     }
 
@@ -164,6 +170,7 @@ public class TicketService {
     public TicketView assignExternal(long ticketId, ExternalAssigneeRequest request) {
         ServiceTicket ticket = ticketById(ticketId);
         User employee = approvedEmployee(request.employeeId());
+        boolean employeeChanged = isNewEmployee(ticket, employee);
         ticket.assignExternal(
                 employee,
                 request.name().trim(),
@@ -171,11 +178,7 @@ public class TicketService {
                 cleanOptional(request.company()),
                 cleanOptional(request.address()));
         ServiceTicket saved = tickets.saveAndFlush(ticket);
-        notifications.save(new NotificationOutbox(
-                saved,
-                employee.getEmail(),
-                "Centrix vendor assigned: #" + saved.getId(),
-                assignmentMessage(saved)));
+        notifications.assigned(saved, true, employeeChanged);
         return view(saved);
     }
 
@@ -239,6 +242,7 @@ public class TicketService {
                 TicketStatus.IN_PROGRESS,
                 false,
                 prompt));
+        notifications.customerReplied(ticket, request.note().trim());
         return customerView(ticket);
     }
 
@@ -294,6 +298,11 @@ public class TicketService {
         return users.findById(employeeId)
                 .filter(user -> user.getRole() == UserRole.EMPLOYEE && user.getAccountStatus() == AccountStatus.APPROVED)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an approved Centrix employee."));
+    }
+
+    private boolean isNewEmployee(ServiceTicket ticket, User employee) {
+        return ticket.getAssignedEmployee() == null
+                || !ticket.getAssignedEmployee().getId().equals(employee.getId());
     }
 
     private void ensureAssignedOrAdmin(ServiceTicket ticket, User actor) {
@@ -393,22 +402,6 @@ public class TicketService {
         return new UserView(
                 user.getId(), user.getName(), user.getEmail(), user.getPhoneNumber(),
                 user.getRole(), user.getAccountStatus(), user.getCreatedAt(), user.getLastLoginAt());
-    }
-
-    private String assignmentMessage(ServiceTicket ticket) {
-        String message = "Service: " + ticket.getServiceName()
-                + "\nProperty: " + ticket.getPropertyName()
-                + "\nAddress: " + ticket.getPropertyAddress()
-                + "\nRequester: " + ticket.getRequesterName() + " (" + ticket.getRequesterEmail()
-                + ", " + ticket.getRequesterPhone() + ")"
-                + "\nDetails: " + ticket.getRequestDetails();
-        if (ticket.getExternalResourceName() != null) {
-            message += "\nExternal vendor: " + ticket.getExternalResourceName()
-                    + "\nVendor phone: " + ticket.getExternalResourcePhone()
-                    + (ticket.getExternalResourceCompany() == null ? "" : "\nVendor company: " + ticket.getExternalResourceCompany())
-                    + (ticket.getExternalResourceAddress() == null ? "" : "\nVendor address: " + ticket.getExternalResourceAddress());
-        }
-        return message;
     }
 
     public record CreateTicketRequest(

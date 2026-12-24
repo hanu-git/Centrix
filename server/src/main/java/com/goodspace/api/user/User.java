@@ -165,7 +165,7 @@ public class User {
      * It becomes a blocked customer, so it can't sign in or appear in staff lists.
      */
     public void erasePersonalDetails(String unusablePasswordHash) {
-        name = "Deleted account";
+        name = "Deleted user";
         email = "deleted-" + id + DELETED_DOMAIN;
         passwordHash = unusablePasswordHash;
         accountType = null;

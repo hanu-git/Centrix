@@ -14,7 +14,7 @@ public interface ServiceTicketRepository extends JpaRepository<ServiceTicket, Lo
     @Query("""
             update ServiceTicket ticket set
                 ticket.propertyName = 'Deleted', ticket.propertyAddress = 'Deleted',
-                ticket.requesterName = 'Deleted account', ticket.requesterEmail = 'Deleted',
+                ticket.requesterName = 'Deleted user', ticket.requesterEmail = 'Deleted',
                 ticket.requesterPhone = 'Deleted', ticket.requestDetails = 'Deleted at the customer''s request',
                 ticket.customerMessage = null,
                 ticket.status = case when ticket.status in (

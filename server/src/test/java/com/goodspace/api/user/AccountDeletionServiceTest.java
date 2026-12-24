@@ -49,7 +49,7 @@ class AccountDeletionServiceTest {
     void erasesTheAccountAndEverythingLinkedToIt() {
         service.delete(EMAIL, PASSWORD);
 
-        assertThat(user.getName()).isEqualTo("Deleted account");
+        assertThat(user.getName()).isEqualTo("Deleted user");
         assertThat(user.getEmail()).isEqualTo("deleted-7@deleted.invalid");
         assertThat(encoder.matches(PASSWORD, user.getPasswordHash())).isFalse();
         assertThat(user.getAccountStatus()).isEqualTo(AccountStatus.REJECTED);

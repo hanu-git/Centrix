@@ -122,6 +122,7 @@ public class InvoiceService {
     @Transactional
     public List<CustomerView> customers() {
         return users.findByRoleOrderByNameAsc(UserRole.CUSTOMER).stream()
+                .filter(user -> !user.isDeleted())
                 .map(user -> new CustomerView(
                         user.getId(),
                         user.getName(),

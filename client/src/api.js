@@ -1,11 +1,47 @@
+import { Capacitor, CapacitorHttp } from "@capacitor/core";
+import { openFile, toNativeFormData } from "./nativeFiles.js";
+
 const API_URL = import.meta.env?.VITE_API_URL ?? "";
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
 
 // The login token lives in an HttpOnly cookie, so scripts never see it. The CSRF token is held only in memory.
 let csrfTokenPromise = null;
 
+/**
+ * Sends a request from the phone apps outside the web view. Their pages are not on the API's site, so the web view
+ * would withhold the SameSite cookies. The device's own HTTP client keeps and sends them, out of reach of scripts.
+ */
+async function nativeRequest(url, { method = "GET", headers = {}, body, responseType } = {}) {
+  const upload = body instanceof FormData ? await toNativeFormData(body) : null;
+  try {
+    return await CapacitorHttp.request({
+      url,
+      method,
+      headers: { ...headers, ...upload?.headers },
+      data: upload ? upload.data : body,
+      ...(upload ? { dataType: "formData" } : {}),
+      ...(responseType ? { responseType } : {}),
+      connectTimeout: 15000,
+      readTimeout: upload || responseType ? 120000 : 30000,
+    });
+  } catch {
+    throw new Error("Centrix could not be reached. Check your connection and try again.");
+  }
+}
+
+async function nativeFetch(url, options) {
+  const result = await nativeRequest(url, options);
+  // JSON arrives already parsed. The response headers are dropped because they can include the login cookie.
+  const text = typeof result.data === "string" ? result.data : JSON.stringify(result.data);
+  return new Response(result.status === 204 ? null : text, { status: result.status });
+}
+
+function sendRequest(url, options) {
+  return Capacitor.isNativePlatform() ? nativeFetch(url, options) : fetch(url, { ...options, credentials: "include" });
+}
+
 function getCsrfToken() {
-  csrfTokenPromise ??= fetch(`${API_URL}/api/auth/csrf`, { credentials: "include" })
+  csrfTokenPromise ??= sendRequest(`${API_URL}/api/auth/csrf`)
     .then((response) => {
       if (!response.ok) {
         throw new Error("Could not reach Centrix securely. Please try again.");
@@ -22,9 +58,8 @@ function getCsrfToken() {
 
 async function send(path, { method = "GET", headers, body } = {}, canRetry = true) {
   const needsCsrf = !SAFE_METHODS.has(method);
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await sendRequest(`${API_URL}${path}`, {
     method,
-    credentials: "include",
     headers: { ...headers, ...(needsCsrf ? { "X-XSRF-TOKEN": await getCsrfToken() } : {}) },
     body,
   });
@@ -41,7 +76,9 @@ async function send(path, { method = "GET", headers, body } = {}, canRetry = tru
 async function readJson(response, fallbackMessage) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(payload.message ?? fallbackMessage);
+    const error = new Error(payload.message ?? fallbackMessage);
+    error.status = response.status;
+    throw error;
   }
   return payload;
 }
@@ -60,7 +97,19 @@ export async function uploadRequest(path, formData, method = "POST") {
   return readJson(response, "The file could not be uploaded. Please try again.");
 }
 
+async function downloadToPhone(path, filename) {
+  const result = await nativeRequest(`${API_URL}${path}`, { responseType: "blob" });
+  if (result.status !== 200) {
+    throw new Error(result.data?.message ?? "The document could not be downloaded.");
+  }
+  await openFile(filename, result.data);
+}
+
 export async function downloadInvoiceDocument(path, filename) {
+  if (Capacitor.isNativePlatform()) {
+    await downloadToPhone(path, filename);
+    return;
+  }
   const response = await send(path);
   if (!response.ok) {
     await readJson(response, "The document could not be downloaded.");

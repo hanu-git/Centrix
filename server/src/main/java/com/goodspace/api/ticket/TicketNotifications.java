@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
  * <p>Customers are never told about vendors or private staff notes, matching what the app shows them.
  */
 @Component
-class TicketNotifications {
+public class TicketNotifications {
     private final NotificationOutboxRepository outbox;
     private final MailSettings settings;
 
@@ -32,8 +32,13 @@ class TicketNotifications {
         toStaff(ticket, vendor ? "Centrix vendor assigned" : "Centrix ticket assigned", staffDetails(ticket));
         if (employeeChanged) {
             toCustomer(ticket, "Centrix request assigned",
-                    ticket.getAssignedEmployee().getName() + " from Centrix is now looking after your request.");
+                    introduction(ticket.getAssignedEmployee().getName()));
         }
+    }
+
+    /** The sentence that names an employee to a customer. Deleting the employee's account removes emails with it. */
+    public static String introduction(String employeeName) {
+        return employeeName + " from Centrix is now looking after your request.";
     }
 
     void statusChangedByStaff(ServiceTicket ticket) {
@@ -70,6 +75,9 @@ class TicketNotifications {
     }
 
     private void toCustomer(ServiceTicket ticket, String subject, String message) {
+        if (ticket.getRequester().isDeleted()) {
+            return;
+        }
         String body = "Hello " + ticket.getRequesterName() + ",\n\n" + message
                 + "\n\nService: " + ticket.getServiceName()
                 + "\nProperty: " + ticket.getPropertyName();
@@ -80,10 +88,10 @@ class TicketNotifications {
         add(ticket, ticket.getRequester().getEmail(), subject, body);
     }
 
-    /** Emails the assigned employee, or the support inbox while nobody is assigned. */
+    /** Emails the assigned employee, or the support inbox when nobody is assigned or that account was deleted. */
     private void toStaff(ServiceTicket ticket, String subject, String message) {
         User employee = ticket.getAssignedEmployee();
-        if (employee == null) {
+        if (employee == null || employee.isDeleted()) {
             toSupport(ticket, subject, message);
         } else {
             add(ticket, employee.getEmail(), subject, message);

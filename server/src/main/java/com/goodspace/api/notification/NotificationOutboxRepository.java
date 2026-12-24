@@ -28,4 +28,15 @@ public interface NotificationOutboxRepository extends JpaRepository<Notification
               AND n.attemptCount = 0 AND n.createdAt < :cutoff
             """)
     int expireUnattempted(Instant cutoff);
+
+    /** Removes emails to this person, and emails about their tickets, which repeat their contact details. */
+    @Modifying
+    @Query("""
+            delete from NotificationOutbox item where item.recipientEmail = :email or item.ticket.id in (
+                select ticket.id from ServiceTicket ticket where ticket.requester.id = :userId)""")
+    void deleteForUser(Long userId, String email);
+
+    @Modifying
+    @Query("delete from NotificationOutbox item where locate(:text, item.body) > 0")
+    void deleteContaining(String text);
 }

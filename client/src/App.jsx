@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { AccountPanel, isDeletionLink, PrivacyPolicyLink } from "./AccountPanel.jsx";
 import { downloadInvoiceDocument, request, uploadRequest } from "./api.js";
+import { useDialogDismiss } from "./mobile.js";
 
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL ?? "";
 
@@ -95,7 +97,7 @@ function AccountTypeSelector({ value, onChange }) {
 }
 
 function AuthForm({ onAuthenticated }) {
-  const [mode, setMode] = useState("signup");
+  const [mode, setMode] = useState(() => isDeletionLink() ? "login" : "signup");
   const [signupType, setSignupType] = useState("customer");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -142,7 +144,7 @@ function AuthForm({ onAuthenticated }) {
       <div className="card-eyebrow"><span className="eyebrow-dot" /> A LITTLE SPACE FOR YOU</div>
       <h1 id="form-title">{isSignup ? "Make yourself at home." : "Welcome back."}</h1>
       <p className="form-intro">
-        {isSignup ? "Create your Centrix account and get started." : "Your workspace is right where you left it."}
+        {isSignup ? "Create your Centrix account and get started." : isDeletionLink() ? "Sign in to delete your account. You’ll confirm it on the next screen." : "Your workspace is right where you left it."}
       </p>
 
       <div className="mode-switch" role="tablist" aria-label="Account action">
@@ -399,6 +401,7 @@ function TicketRequestForm({ service, user, onClose, onCreated }) {
   const [phone, setPhone] = useState(user.phoneNumber ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  useDialogDismiss(onClose);
 
   async function submit(event) {
     event.preventDefault();
@@ -1487,6 +1490,24 @@ export default function App() {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (!user) return undefined;
+    // The phone apps stay open for days, so check for an expired login whenever Centrix is brought back to the front.
+    async function checkSession() {
+      if (document.visibilityState !== "visible") return;
+      try {
+        await request("/api/users/me");
+      } catch (error) {
+        if (error.status === 401 || error.status === 403) {
+          setUser(null);
+          setTickets([]);
+        }
+      }
+    }
+    document.addEventListener("visibilitychange", checkSession);
+    return () => document.removeEventListener("visibilitychange", checkSession);
+  }, [user]);
+
   async function loadTickets(profile) {
     if (profile.role !== "CUSTOMER") {
       setTickets([]);
@@ -1513,6 +1534,10 @@ export default function App() {
       setSignOutError("You are still signed in because Centrix could not be reached. Please try signing out again.");
       return;
     }
+    showSignedOut();
+  }
+
+  function showSignedOut() {
     setSignOutError("");
     setUser(null);
     setTickets([]);
@@ -1590,6 +1615,7 @@ export default function App() {
           ) : (
             <AccountTypeSetup onSave={savePropertyDetails} />
           )}
+          <AccountPanel user={user} onDeleted={showSignedOut} />
           <Footer />
         </div>
       ) : (
@@ -1616,6 +1642,7 @@ export default function App() {
             </section>
             <div className="form-column">
               <AuthForm onAuthenticated={signIn} />
+              <PrivacyPolicyLink />
               <Footer />
             </div>
           </div>

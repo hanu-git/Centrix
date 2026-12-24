@@ -7,13 +7,22 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/api.test.js"
+    "test": "node --test src/api.test.js src/api.native.test.js",
+    "build:app": "vite build --mode app && cap sync"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/filesystem": "^8.1.7",
+    "@capacitor/ios": "^8.7.2",
+    "@capacitor/share": "^8.0.4",
     "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.0.5",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "vite": "^6.0.5"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2"
+  }
 }

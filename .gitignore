@@ -15,3 +15,6 @@ application-local.properties
 
 # Runtime uploads
 server/uploads/
+
+# Phone app web files
+client/dist-app/

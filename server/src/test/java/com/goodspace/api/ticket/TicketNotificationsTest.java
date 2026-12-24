@@ -63,6 +63,21 @@ class TicketNotificationsTest {
     }
 
     @Test
+    void deletedAccountsAreNotEmailed() {
+        openAndAssign();
+        sent.clear();
+        employee.erasePersonalDetails("x");
+        staffSet(TicketStatus.COMPLETED, null);
+        decide(FeedbackAction.REOPENED, null, "Broke again");
+        assertEmails(CUSTOMER + " Centrix request completed: #7", SUPPORT + " Centrix ticket reopened: #7");
+
+        sent.clear();
+        customer.erasePersonalDetails("x");
+        staffSet(TicketStatus.CANCELED, null);
+        assertEmails();
+    }
+
+    @Test
     void assigningEmailsTheEmployeeAndTellsTheCustomerOnlyOnce() {
         open();
         sent.clear();

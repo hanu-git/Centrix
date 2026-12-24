@@ -15,6 +15,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 @Entity
 @Table(name = "users")
 public class User {
+    private static final String DELETED_DOMAIN = "@deleted.invalid";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -156,6 +158,27 @@ public class User {
 
     public void setAccountStatus(AccountStatus accountStatus) {
         this.accountStatus = accountStatus;
+    }
+
+    /**
+     * Erases everything that identifies this person. The row stays because tickets, notes and attendance refer to it.
+     * It becomes a blocked customer, so it can't sign in or appear in staff lists.
+     */
+    public void erasePersonalDetails(String unusablePasswordHash) {
+        name = "Deleted account";
+        email = "deleted-" + id + DELETED_DOMAIN;
+        passwordHash = unusablePasswordHash;
+        accountType = null;
+        propertyName = null;
+        propertyAddress = null;
+        phoneNumber = null;
+        lastLoginAt = null;
+        role = UserRole.CUSTOMER;
+        accountStatus = AccountStatus.REJECTED;
+    }
+
+    public boolean isDeleted() {
+        return email.endsWith(DELETED_DOMAIN);
     }
 
     public void setRole(UserRole role) {

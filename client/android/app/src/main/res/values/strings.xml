@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Centrix</string>
+    <string name="title_activity_main">Centrix</string>
+    <string name="package_name">com.centrixfacilities.app</string>
+    <string name="custom_url_scheme">com.centrixfacilities.app</string>
+</resources>

@@ -87,11 +87,13 @@ To show the support address in the app footer, set `VITE_SUPPORT_EMAIL=support@c
 
 The startup log says whether email is on, or which variables are missing. Failed sends are retried after 1 minute, 5 minutes, 30 minutes, and then every 2 hours, up to the limit. Each row records its status (`PENDING`, `SENDING`, `SENT`, `FAILED`, or `EXPIRED`), attempts, sent time, and last error, which admins can see in the notification outbox. `SENT` means the mail server accepted the message, not that it reached the inbox. If the API stops in the middle of a send, that email can be sent twice. Migration V13 adds the delivery columns.
 
-## Invoices and payment proof
+## Invoice records
 
-Admins and super admins can create customer invoices for out-of-contract services linked to that customer's service ticket, create vendor bills, review customer payment screenshots, and record vendor payments. Customers see only their own invoices, the configured Centrix UPI/GPay details, and can submit a payment reference with a screenshot or receipt for admin verification. Employee accounts do not have access to billing.
+Centrix is for reporting and tracking maintenance issues. It does not take payments, which are arranged separately. Admins and super admins can record customer invoices linked to that customer's service ticket, and vendor bills. Admins can mark either as paid, or undo it, for their own tracking; customers are not shown this. Customers can view only their own invoices. Employee accounts do not have access to invoices.
 
-Invoice files and payment proofs accept PDF, PNG, JPG, and WebP files up to 10 MB. Files are stored outside the web root under `server\uploads\invoices` by default, with generated storage names and authenticated download endpoints. Set `CENTRIX_INVOICE_STORAGE_DIR` to use persistent storage outside the server directory in deployments; back up this directory along with the database. Migration V12 creates the invoice, document, and payment-settings tables. The initial GPay recipient is `9603939169`; admins can change the UPI ID and GPay phone in the invoice section.
+Invoice files accept PDF, PNG, JPG, and WebP files up to 10 MB. Files are stored outside the web root under `server\uploads\invoices` by default, with generated storage names and authenticated download endpoints. Set `CENTRIX_INVOICE_STORAGE_DIR` to use persistent storage outside the server directory in deployments; back up this directory along with the database.
+
+Migration V12 also created `payment_reference` and `admin_note` columns and a `billing_payment_settings` table for in-app payments. Those, and payment proofs uploaded to earlier versions, are kept but no longer shown or changed.
 
 4. Build and start the API from the server directory:
 

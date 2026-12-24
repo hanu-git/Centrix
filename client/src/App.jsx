@@ -598,30 +598,13 @@ function VendorDetails({ ticket }) {
 
 function CustomerInvoices() {
   const [invoices, setInvoices] = useState([]);
-  const [paymentDetails, setPaymentDetails] = useState(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(true);
-
-  async function refresh() {
-    const [invoiceData, paymentData] = await Promise.all([
-      request("/api/customer/invoices"),
-      request("/api/customer/invoices/payment-details"),
-    ]);
-    setInvoices(invoiceData);
-    setPaymentDetails(paymentData);
-  }
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      request("/api/customer/invoices"),
-      request("/api/customer/invoices/payment-details"),
-    ]).then(([invoiceData, paymentData]) => {
-      if (active) {
-        setInvoices(invoiceData);
-        setPaymentDetails(paymentData);
-      }
+    request("/api/customer/invoices").then((invoiceData) => {
+      if (active) setInvoices(invoiceData);
     }).catch((loadError) => {
       if (active) setError(loadError.message);
     }).finally(() => {
@@ -629,29 +612,6 @@ function CustomerInvoices() {
     });
     return () => { active = false; };
   }, []);
-
-  async function submitPaymentProof(invoiceId, event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const file = form.elements.document.files[0];
-    if (!file) {
-      setError("Choose a screenshot or PDF showing the completed payment.");
-      return;
-    }
-    const formData = new FormData();
-    formData.append("document", file);
-    formData.append("paymentReference", form.elements.paymentReference.value);
-    setError("");
-    setSuccess("");
-    try {
-      await uploadRequest(`/api/customer/invoices/${invoiceId}/payment-proof`, formData);
-      form.reset();
-      await refresh();
-      setSuccess("Payment proof submitted. Centrix will review it and update the invoice.");
-    } catch (submitError) {
-      setError(submitError.message);
-    }
-  }
 
   async function download(invoice, documentItem) {
     try {
@@ -667,19 +627,10 @@ function CustomerInvoices() {
   return (
     <section className="ticket-section invoice-section" id="customer-invoices">
       <div className="service-heading">
-        <div><span className="service-kicker">ACCOUNT BILLING</span><h2>Invoices</h2><p>Review charges, payment instructions, and payment verification.</p></div>
+        <div><span className="service-kicker">RECORDS</span><h2>Invoices</h2><p>Invoices from Centrix for your records. Payment is arranged separately, not in this app.</p></div>
         <span className="service-count">{invoices.length} invoices</span>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      {success && <p className="form-success" role="status">{success}</p>}
-      {paymentDetails && (paymentDetails.upiId || paymentDetails.gpayPhone) && (
-        <div className="payment-instructions">
-          <strong>Pay Centrix</strong>
-          {paymentDetails.upiId && <span>UPI ID: <b>{paymentDetails.upiId}</b></span>}
-          {paymentDetails.gpayPhone && <span>Google Pay: <b>{paymentDetails.gpayPhone}</b></span>}
-          <small>After transferring the invoice amount, upload the payment screenshot or receipt below.</small>
-        </div>
-      )}
       {loading ? <p className="empty-state">Loading invoices…</p> : invoices.length === 0 ? (
         <p className="empty-state">You don’t have any invoices yet.</p>
       ) : (
@@ -688,36 +639,20 @@ function CustomerInvoices() {
             <article className="invoice-card" key={invoice.id}>
               <div className="invoice-card-heading">
                 <div><span className="ticket-number">{invoice.invoiceNumber}</span><h3>{invoice.description}</h3></div>
-                <span className={`invoice-status invoice-status-${invoice.status.toLowerCase()}`}>{invoice.status.replaceAll("_", " ")}</span>
               </div>
               <div className="invoice-summary">
                 <strong>{formatCurrency(invoice.amount, invoice.currency)}</strong>
                 <span>Due {invoice.dueDate}</span>
                 {invoice.ticketId && <span>Ticket #{invoice.ticketId}{invoice.ticketService ? ` · ${invoice.ticketService}` : ""}</span>}
               </div>
-              {invoice.adminNote && <p className="invoice-note"><strong>Centrix update:</strong> {invoice.adminNote}</p>}
-              {invoice.paymentReference && <p className="invoice-note"><strong>Payment reference:</strong> {invoice.paymentReference}</p>}
               <div className="invoice-documents">
                 <strong>Documents</strong>
                 {invoice.documents.length === 0 ? <small>No documents attached.</small> : invoice.documents.map((documentItem) => (
                   <button className="text-action" key={documentItem.id} onClick={() => download(invoice, documentItem)} type="button">
-                    {documentItem.type === "INVOICE" ? "Invoice" : "Payment proof"} · {documentItem.originalFilename}
+                    {documentItem.originalFilename}
                   </button>
                 ))}
               </div>
-              {invoice.status === "AWAITING_PAYMENT" && (
-                <form className="invoice-payment-form" onSubmit={(event) => submitPaymentProof(invoice.id, event)}>
-                  <label>Payment reference <span>(optional)</span>
-                    <input maxLength="100" name="paymentReference" placeholder="UPI transaction ID / reference" />
-                  </label>
-                  <label>Payment screenshot or PDF
-                    <input accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" name="document" required type="file" />
-                  </label>
-                  <button className="small-button" type="submit">Submit payment proof</button>
-                </form>
-              )}
-              {invoice.status === "PAYMENT_REVIEW" && <p className="payment-review-message">Payment proof submitted · Awaiting Centrix verification.</p>}
-              {invoice.status === "PAID" && <p className="payment-review-message">Paid{invoice.paidAt ? ` · ${formatDate(invoice.paidAt)}` : ""}</p>}
             </article>
           ))}
         </div>
@@ -1044,12 +979,11 @@ function EmployeeDashboard({ user }) {
   );
 }
 
-function AdminBilling() {
+function AdminInvoices() {
   const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [ticketOptions, setTicketOptions] = useState([]);
   const [ticketLoading, setTicketLoading] = useState(false);
-  const [paymentDetails, setPaymentDetails] = useState({ upiId: "", gpayPhone: "" });
   const [invoiceForm, setInvoiceForm] = useState({
     type: "CUSTOMER",
     customerId: "",
@@ -1062,20 +996,17 @@ function AdminBilling() {
     vendorCompany: "",
     vendorAddress: "",
   });
-  const [reviewNotes, setReviewNotes] = useState({});
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(true);
 
   async function refresh() {
-    const [invoiceData, customerData, paymentData] = await Promise.all([
+    const [invoiceData, customerData] = await Promise.all([
       request("/api/admin/invoices"),
       request("/api/admin/invoices/customers"),
-      request("/api/admin/invoices/payment-details"),
     ]);
     setInvoices(invoiceData);
     setCustomers(customerData);
-    setPaymentDetails(paymentData);
   }
 
   useEffect(() => {
@@ -1083,12 +1014,10 @@ function AdminBilling() {
     Promise.all([
       request("/api/admin/invoices"),
       request("/api/admin/invoices/customers"),
-      request("/api/admin/invoices/payment-details"),
-    ]).then(([invoiceData, customerData, paymentData]) => {
+    ]).then(([invoiceData, customerData]) => {
       if (active) {
         setInvoices(invoiceData);
         setCustomers(customerData);
-        setPaymentDetails(paymentData);
       }
     }).catch((loadError) => {
       if (active) setError(loadError.message);
@@ -1167,50 +1096,13 @@ function AdminBilling() {
     }
   }
 
-  async function savePaymentDetails(event) {
-    event.preventDefault();
+  async function markPaid(invoice, paid) {
     setError("");
     setSuccess("");
     try {
-      const saved = await request("/api/admin/invoices/payment-details", {
-        method: "PUT",
-        body: { upiId: paymentDetails.upiId, gpayPhone: paymentDetails.gpayPhone },
-      });
-      setPaymentDetails(saved);
-      setSuccess("Customer payment instructions updated.");
-    } catch (saveError) {
-      setError(saveError.message);
-    }
-  }
-
-  async function reviewPayment(invoice, approved) {
-    setError("");
-    setSuccess("");
-    try {
-      await request(`/api/admin/invoices/${invoice.id}/review-payment`, {
-        method: "POST",
-        body: { approved, note: reviewNotes[invoice.id]?.trim() || null },
-      });
-      await refresh();
-      setSuccess(approved ? "Customer payment marked as paid." : "Payment proof rejected; the customer can submit a new proof.");
-    } catch (reviewError) {
-      setError(reviewError.message);
-    }
-  }
-
-  async function markVendorPaid(invoiceId, event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData();
-    const proof = form.elements.paymentProof.files[0];
-    if (proof) formData.append("paymentProof", proof);
-    setError("");
-    setSuccess("");
-    try {
-      await uploadRequest(`/api/admin/invoices/${invoiceId}/mark-paid`, formData);
-      form.reset();
-      await refresh();
-      setSuccess("Vendor invoice marked as paid.");
+      const updated = await request(`/api/admin/invoices/${invoice.id}/paid`, { method: "PUT", body: { paid } });
+      setInvoices((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      setSuccess(`${updated.invoiceNumber} marked as ${paid ? "paid" : "not paid"}.`);
     } catch (markError) {
       setError(markError.message);
     }
@@ -1230,22 +1122,10 @@ function AdminBilling() {
   return (
     <section className="ticket-section invoice-section admin-billing">
       <div className="service-heading">
-        <div><span className="service-kicker">FINANCE · ADMIN ONLY</span><h2>Invoices & vendor bills</h2><p>Create customer invoices, review payment proof, and record vendor payments.</p></div>
+        <div><span className="service-kicker">RECORDS · ADMIN ONLY</span><h2>Invoices & vendor bills</h2><p>Keep a record of customer invoices and vendor bills. Payments are handled outside this app. Marking one as paid is for your own tracking, and customers don’t see it.</p></div>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {success && <p className="form-success" role="status">{success}</p>}
-      <div className="billing-settings">
-        <div><h3>Customer payment instructions</h3><p>These details are shown only on customer invoices.</p></div>
-        <form className="billing-settings-form" onSubmit={savePaymentDetails}>
-          <label>UPI ID
-            <input maxLength="120" onChange={(event) => setPaymentDetails((current) => ({ ...current, upiId: event.target.value }))} placeholder="payments@exampleupi" value={paymentDetails.upiId ?? ""} />
-          </label>
-          <label>Google Pay phone
-            <input maxLength="30" onChange={(event) => setPaymentDetails((current) => ({ ...current, gpayPhone: event.target.value }))} placeholder="Phone number linked to GPay" type="tel" value={paymentDetails.gpayPhone ?? ""} />
-          </label>
-          <button className="small-button" type="submit">Save payment details</button>
-        </form>
-      </div>
       <form className="invoice-create-form" onSubmit={createInvoice}>
         <h3>Create an invoice</h3>
         <div className="invoice-form-grid">
@@ -1312,7 +1192,7 @@ function AdminBilling() {
             <article className="invoice-card" key={invoice.id}>
               <div className="invoice-card-heading">
                 <div><span className="ticket-number">{invoice.invoiceNumber} · {invoice.type === "CUSTOMER" ? "Customer invoice" : "Vendor bill"}</span><h3>{invoice.description}</h3></div>
-                <span className={`invoice-status invoice-status-${invoice.status.toLowerCase()}`}>{invoice.status.replaceAll("_", " ")}</span>
+                <span className={`invoice-status ${invoice.paid ? "invoice-status-paid" : ""}`}>{invoice.paid ? "Paid" : "Not paid"}</span>
               </div>
               <div className="invoice-summary">
                 <strong>{formatCurrency(invoice.amount, invoice.currency)}</strong>
@@ -1324,34 +1204,20 @@ function AdminBilling() {
                 )}
                 {invoice.ticketId && <span>Ticket #{invoice.ticketId}{invoice.ticketService ? ` · ${invoice.ticketService}` : ""}</span>}
               </div>
-              {invoice.adminNote && <p className="invoice-note"><strong>Payment review note:</strong> {invoice.adminNote}</p>}
-              {invoice.paymentReference && <p className="invoice-note"><strong>Customer reference:</strong> {invoice.paymentReference}</p>}
               <div className="invoice-documents">
                 <strong>Documents</strong>
                 {invoice.documents.length === 0 ? <small>No documents attached.</small> : invoice.documents.map((documentItem) => (
                   <button className="text-action" key={documentItem.id} onClick={() => download(invoice, documentItem)} type="button">
-                    {documentItem.type.replaceAll("_", " ")} · {documentItem.originalFilename}
+                    {documentItem.originalFilename}
                   </button>
                 ))}
               </div>
-              {invoice.status === "PAYMENT_REVIEW" && (
-                <div className="invoice-review-actions">
-                  <label>Review note
-                    <textarea maxLength="1000" onChange={(event) => setReviewNotes((current) => ({ ...current, [invoice.id]: event.target.value }))} placeholder="Required if rejecting payment proof" rows="2" value={reviewNotes[invoice.id] ?? ""} />
-                  </label>
-                  <button className="small-button" onClick={() => reviewPayment(invoice, true)} type="button">Approve payment</button>
-                  <button className="small-button danger-button" onClick={() => reviewPayment(invoice, false)} type="button">Reject proof</button>
-                </div>
-              )}
-              {invoice.type === "VENDOR" && invoice.status === "AWAITING_PAYMENT" && (
-                <form className="vendor-payment-form" onSubmit={(event) => markVendorPaid(invoice.id, event)}>
-                  <label>Payment confirmation <span>(optional)</span>
-                    <input accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" name="paymentProof" type="file" />
-                  </label>
-                  <button className="small-button" type="submit">Record vendor payment</button>
-                </form>
-              )}
-              {invoice.status === "PAID" && <p className="payment-review-message">Paid{invoice.paidAt ? ` · ${formatDate(invoice.paidAt)}` : ""}</p>}
+              <div className="invoice-paid-row">
+                {invoice.paid ? <>
+                  {invoice.paidAt && <small>Marked paid {formatDate(invoice.paidAt)}</small>}
+                  <button className="text-action" onClick={() => markPaid(invoice, false)} type="button">Undo, not paid</button>
+                </> : <button className="small-button" onClick={() => markPaid(invoice, true)} type="button">Mark as paid</button>}
+              </div>
               <small className="invoice-audit">Created by {invoice.createdByName} · Updated by {invoice.updatedByName || "—"} · {formatDate(invoice.updatedAt)}</small>
             </article>
           ))}
@@ -1592,7 +1458,7 @@ function AdminDashboard() {
           </article>)}
         </div>
       </section>
-      <AdminBilling />
+      <AdminInvoices />
       <section className="ticket-section">
         <div className="service-heading"><div><span className="service-kicker">EMAIL ALERTS</span><h2>Notification outbox</h2><p>Ticket emails and their delivery status. They stay pending while email is not configured.</p></div></div>
         {notifications.slice(0, 10).map((notification) => <article className="employee-row notification-row" key={notification.id}>

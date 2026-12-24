@@ -72,6 +72,7 @@ button { cursor: pointer; }
 .submit-button:disabled { cursor: wait; opacity: .7; }
 .submit-button span { font-size: 15px; font-weight: 400; }
 .form-error { margin: -4px 0 0; color: #a94242; font-size: 10px; line-height: 1.5; }
+.page-error { margin: 12px 0; font-size: 13px; text-align: center; }
 .form-footnote { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 19px; color: #a1a69e; font-size: 9px; }
 .lock-icon { font-size: 13px; color: #899786; transform: rotate(180deg); }
 .copyright { margin: 21px 0 0; color: #a1a69e; text-align: center; font-size: 9px; }

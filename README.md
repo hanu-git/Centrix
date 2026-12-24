@@ -36,9 +36,9 @@ Employees can register using **Create account → Centrix employee**. Employee r
 
 To bootstrap the first admin without a hard-coded password:
 
-1. Register `admin@centrix.com` through the customer signup form with a password you choose.
-2. In pgAdmin Query Tool, connected to the `goodspace` database, open and run [create-first-admin.sql](server/src/main/resources/db/manual/create-first-admin.sql).
-3. Sign in as `admin@centrix.com`. The account now has the `SUPER_ADMIN` role and can approve employee signups, assign roles, manage tickets, and see attendance.
+1. Register through the customer signup form with an email address you control and a password you choose. Notifications for this account go to that address.
+2. In pgAdmin Query Tool, connected to the `goodspace` database, open [create-first-admin.sql](server/src/main/resources/db/manual/create-first-admin.sql), put that email address between the quotes after `admin_email TEXT :=`, and run it. Don't commit the edited file.
+3. Sign in with that address. The account now has the `SUPER_ADMIN` role and can approve employee signups, assign roles, manage tickets, and see attendance.
 
 ## Ticket and notification behavior
 
@@ -79,12 +79,48 @@ npm.cmd run dev
 
 Open the local URL printed by Vite (normally `http://localhost:5173`). Vite proxies `/api` requests to the Java API on port 9090.
 
+## Run the tests
+
+```powershell
+cd server
+mvn test
+cd ..\client
+npm.cmd test
+```
+
+## Login security and production settings
+
+Signing in stores the login token in an `HttpOnly`, `SameSite=Strict` cookie that lasts 12 hours. Page scripts cannot read it, and it is not returned in the response body. Every write request (`POST`, `PUT`, `PATCH`), including login and signup, must also send a CSRF token; the frontend does this automatically. Signing out clears the cookie in that browser. It does not revoke a token that was already copied elsewhere, which stays valid until it expires.
+
+Production uses `https://app.centrixfacilities.com` for the website and `https://api.centrixfacilities.com` for the API. Both are settings, not fixed in the code.
+
+Set these on the API:
+
+| Variable | Value |
+| --- | --- |
+| `SPRING_PROFILES_ACTIVE` | `production`. Without it the API runs with the `local` profile: cookies are not HTTPS-only and logins end at each restart. |
+| `CENTRIX_ALLOWED_ORIGINS` | `https://app.centrixfacilities.com`, the exact address of the frontend. Separate several with commas; wildcards are not supported. Required outside the `local` profile, where it defaults to `http://localhost:5173`. |
+| `JWT_SECRET` | A random secret of at least 32 bytes. Required outside the `local` profile. |
+
+Outside the `local` profile, cookies are sent only over HTTPS, so serve both apps over HTTPS.
+
+The frontend and the API must share a site, or browsers will not send the login cookie. Two ways work:
+
+- **Subdomains of one domain**, as in production. Build the frontend with `VITE_API_URL=https://api.centrixfacilities.com`.
+- **One address**, where the frontend host forwards `/api/*` to the API. Leave `VITE_API_URL` unset. `CENTRIX_ALLOWED_ORIGINS` is still required.
+
+Two separate `*.onrender.com` addresses do not share a site, so login fails there unless the frontend forwards `/api/*`.
+
 ## API
 
+Write requests need the CSRF token in an `X-XSRF-TOKEN` header along with the API's cookies. All endpoints except `/api/auth/**` need the session cookie; `Authorization: Bearer` headers are not accepted.
+
+- `GET /api/auth/csrf` — returns `{ "token": "..." }` and sets the matching CSRF cookie.
 - `POST /api/auth/signup` — `{ "name": "Sam", "email": "sam@example.com", "password": "at-least-8-characters", "accountType": "RESIDENTIAL_COMMUNITY", "propertyName": "Cedar Grove", "propertyAddress": "123 Main Street, Springfield" }`; use `CORPORATE` for a corporate building account. The database stores account type as `R` or `C`.
 - `POST /api/auth/employee-signup` — employee self-registration; new employees are pending admin approval.
 - `POST /api/auth/login` — `{ "email": "sam@example.com", "password": "at-least-8-characters" }`
-- `GET /api/users/me` — requires `Authorization: Bearer <token>`
+- `POST /api/auth/logout` — clears the session cookie.
+- `GET /api/users/me` — the signed-in account.
 - `PUT /api/users/me/property-details` — save property type, name, and address for an existing account that has not completed its property details.
 - `POST/GET /api/tickets` and `GET /api/tickets/mine` — customer service requests and ticket history.
 - `GET/POST /api/tickets/{id}/conversation` — customer-visible ticket updates; replies to a pending update move the ticket to `IN_PROGRESS`.
@@ -95,4 +131,4 @@ Open the local URL printed by Vite (normally `http://localhost:5173`). Vite prox
 
 User records include `created_at`, `updated_at`, and `last_login_at` audit timestamps. After login, Centrix shows the service directory for the account type. Residential community accounts see home and shared-community services; corporate accounts see building operations, floor care, janitorial staff, generator and business-critical facility services.
 
-Passwords are stored as BCrypt hashes. Email addresses are normalized to lowercase and uniquely indexed. For production, serve both apps over HTTPS, restrict CORS to the real frontend origin, and consider moving browser token storage from local storage to secure, HttpOnly cookies.
+Passwords are stored as BCrypt hashes. Email addresses are normalized to lowercase and uniquely indexed.

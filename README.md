@@ -67,8 +67,8 @@ Email is off by default. To turn it on, set these environment variables for the 
 | Variable | Required | Meaning |
 | --- | --- | --- |
 | `CENTRIX_MAIL_HOST` | Yes | SMTP server name |
-| `CENTRIX_MAIL_FROM` | Yes | Sender address, such as `Centrix <noreply@your-domain>`, on a domain verified with the provider |
-| `CENTRIX_SUPPORT_EMAIL` | No | Contact shown in emails, reply address, and inbox for new-ticket alerts, such as `support@your-domain`; without it these are left out |
+| `CENTRIX_MAIL_FROM` | Yes | Sender address, `Centrix <noreply@centrixfacilities.com>` in production, on a domain verified with the provider |
+| `CENTRIX_SUPPORT_EMAIL` | No | Contact shown in emails, reply address, and inbox for new-ticket alerts, `support@centrixfacilities.com` in production; without it these are left out |
 | `CENTRIX_MAIL_USERNAME`, `CENTRIX_MAIL_PASSWORD` | If the server needs a login | SMTP credentials; set both or neither |
 | `CENTRIX_MAIL_PORT` | No, default `587` | SMTP port |
 | `CENTRIX_MAIL_SECURITY` | No, default `STARTTLS` | `STARTTLS`, `SSL` (usually port 465), or `NONE` (local testing only) |
@@ -78,7 +78,12 @@ Email is off by default. To turn it on, set these environment variables for the 
 
 The suggested provider is [Resend](https://resend.com/docs/send-with-smtp), which was free for up to 3,000 emails a month and 100 a day in December 2026 ([pricing](https://resend.com/pricing)). Verify your domain there, create an API key, and set `CENTRIX_MAIL_HOST=smtp.resend.com`, `CENTRIX_MAIL_USERNAME=resend`, and `CENTRIX_MAIL_PASSWORD` to the API key. The default port and security already fit. To switch provider, change these variables.
 
-Neither address has a default. Use only a domain you own, because new-ticket alerts to the support inbox contain customer contact details. To show the support address in the app footer, set `VITE_SUPPORT_EMAIL` when building the client.
+Neither address has a default, because new-ticket alerts to the support inbox contain customer contact details and must not reach someone else. Do not use `centrix.com` addresses; that domain belongs to someone else. Turn email on in production only after both of these are done:
+
+1. `centrixfacilities.com` is shown as verified in Resend.
+2. A test message sent to `support@centrixfacilities.com` from another mailbox arrives in your inbox.
+
+To show the support address in the app footer, set `VITE_SUPPORT_EMAIL=support@centrixfacilities.com` when building the client for the production website, `app.centrixfacilities.com`.
 
 The startup log says whether email is on, or which variables are missing. Failed sends are retried after 1 minute, 5 minutes, 30 minutes, and then every 2 hours, up to the limit. Each row records its status (`PENDING`, `SENDING`, `SENT`, `FAILED`, or `EXPIRED`), attempts, sent time, and last error, which admins can see in the notification outbox. `SENT` means the mail server accepted the message, not that it reached the inbox. If the API stops in the middle of a send, that email can be sent twice. Migration V13 adds the delivery columns.
 

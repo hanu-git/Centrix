@@ -133,22 +133,31 @@ npm.cmd test
 
 The apps in `client/android` and `client/ios` are built with [Capacitor](https://capacitorjs.com) 8 from the same React code as the website. They need Node.js 22 or later. Android builds need Android Studio on Windows, macOS or Linux. iPhone and iPad builds need a Mac with Xcode.
 
-Build the pages with the address of the API, then open the project:
+Build the pages, then open the project:
 
 ```powershell
 cd client
 npm.cmd install
-$env:VITE_API_URL = "https://api.example.com"
-$env:VITE_PRIVACY_POLICY_URL = "https://app.example.com/privacy"
 npm.cmd run build:app
 npx.cmd cap open android
 ```
 
-On a Mac, finish with `npx cap open ios` instead. Run `build:app` again after every change to the frontend. To test with an API on your own computer, set `VITE_API_URL` to `http://10.0.2.2:9090` for the Android emulator. Release builds accept only HTTPS.
+On a Mac, finish with `npx cap open ios` instead. Run `build:app` again after every change to the frontend.
+
+`client/.env.app` holds the production addresses built into the apps. To use another API, set `VITE_API_URL` before `build:app`. For an API on your own computer and the Android emulator, that is `$env:VITE_API_URL = "http://10.0.2.2:9090"`. Close that terminal afterwards, so that the address doesn't end up in a store build. Release builds accept only HTTPS.
 
 The apps send API requests through the phone's own HTTP client, not the web view. The login cookies then work without changing the cookie or allowed-origin settings, and page scripts cannot read them. Admins can attach a file to an invoice from the apps, and a downloaded invoice opens in the phone's share sheet.
 
 The app ID is `com.centrixfacilities.app`. It cannot change after the first store release. Raise `versionCode` and `versionName` in `client/android/app/build.gradle`, and the version and build number in Xcode, for every release.
+
+### Build for Google Play
+
+1. In a new terminal, run the commands above to build the pages and open Android Studio. Wait until it finishes syncing.
+2. Choose **Build > Generate Signed Bundle/APK** (newer versions word it slightly differently), then **Android App Bundle**.
+3. The first time, choose **Create new** under the key store path. Save the file outside this repository, for example as `Documents\centrix-upload.jks`. Use the alias `upload`, a validity of at least 25 years, and the same strong password for the file and the key.
+4. Choose the **release** build and finish. Android Studio shows where it saved the `.aab` file, which is the one to upload in Play Console.
+
+Keep the `.jks` file and its passwords in a password manager, with a second copy elsewhere. Every later release must be signed with it. If you lose it, Play Console can reset it, but that delays your next update. Never commit it: this repository is public, and Git ignores `.jks` files to help prevent that.
 
 ### Account deletion
 

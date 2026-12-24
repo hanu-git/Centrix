@@ -50,11 +50,9 @@ Ticket statuses are `OPEN`, `IN_PROGRESS`, `WAITING_FOR_USER_CONFIRMATION`, `COM
 When a ticket is completed, the customer can confirm and rate it (1–5), or reopen the same ticket with feedback. Feedback decisions are timestamped in `ticket_customer_feedback`; the latest rating and confirmation time are also stored on the ticket. Migration V7 aligns the PostgreSQL rating column types with the Java model.
 Employees and admins must provide a customer-visible update when moving a ticket to `WAITING_FOR_USER_CONFIRMATION`. Customers can respond beside that update; the response and update appear in a shared, time-ordered conversation with author and status-at-entry audit fields. A customer response changes the ticket back to `IN_PROGRESS`, and the employee workspace refreshes ticket conversations every 15 seconds. These shared updates are separate from private staff notes. Migration V9 adds the conversation metadata and backfills existing customer-visible ticket updates. Migration V10 exposes the latest staff note as the response prompt for waiting tickets that otherwise have no customer-visible update.
 
-## Invoices and payment proof
+## Scope
 
-Admins and super admins can create customer invoices for out-of-contract services linked to that customer's service ticket, create vendor bills, review customer payment screenshots, and record vendor payments. Customers see only their own invoices, the configured Centrix UPI/GPay details, and can submit a payment reference with a screenshot or receipt for admin verification. Employee accounts do not have access to billing.
-
-Invoice files and payment proofs accept PDF, PNG, JPG, and WebP files up to 10 MB. Files are stored outside the web root under `server\uploads\invoices` by default, with generated storage names and authenticated download endpoints. Set `CENTRIX_INVOICE_STORAGE_DIR` to use persistent storage outside the server directory in deployments; back up this directory along with the database. Migration V12 creates the invoice, document, and payment-settings tables. The initial GPay recipient is `9603939169`; admins can change the UPI ID and GPay phone in the invoice section.
+Centrix is for reporting and tracking maintenance issues. It does not create invoices or handle payments. Migration V12 created `invoices`, `invoice_documents`, and `billing_payment_settings` for an earlier version; those tables and any data in them are kept, but the app no longer reads or writes them. Files uploaded by that version stay in its storage folder (`server\uploads\invoices` by default).
 
 4. Build and start the API from the server directory:
 

@@ -242,46 +242,6 @@ button { cursor: pointer; }
 .completion-form-actions button:disabled { cursor: not-allowed; opacity: .6; }
 .customer-feedback-note { padding: 10px 12px; border-left: 2px solid #9eaf93; background: #fafbf9; color: #687368; font-size: 10px !important; }
 .customer-feedback-note strong { color: #465749; }
-.invoice-section { scroll-margin-top: 85px; }
-.form-success { margin: 0 0 12px; color: #4c7953; font-size: 10px; line-height: 1.5; }
-.payment-instructions { display: grid; gap: 7px; margin: 0 0 14px; padding: 13px; border: 1px solid #e3e9df; border-radius: 4px; background: #f7f9f5; color: #687368; font-size: 10px; }
-.payment-instructions strong, .billing-settings h3, .invoice-create-form h3, .invoice-list-heading h3 { margin: 0; color: #465749; font-size: 12px; font-weight: 600; }
-.payment-instructions b { color: #3d4c40; }
-.payment-instructions small { color: #92978f; font-size: 9px; }
-.invoice-list { display: grid; gap: 11px; }
-.invoice-card { min-width: 0; padding: 15px; border: 1px solid #e9ebe5; border-radius: 4px; background: #fff; }
-.invoice-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.invoice-card-heading h3 { margin: 5px 0 0; color: #3d4c40; font-size: 12px; font-weight: 600; }
-.invoice-status { flex: 0 0 auto; max-width: 180px; padding: 6px 9px; border-radius: 20px; background: #fff4e3; color: #9a7134; font-size: 8px; font-weight: 700; text-align: center; }
-.invoice-status-payment_review { background: #edf2fb; color: #58739c; }
-.invoice-status-paid { background: #eaf4eb; color: #4c7953; }
-.invoice-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 12px 0; color: #92978f; font-size: 9px; line-height: 1.5; }
-.invoice-summary strong { color: #425a47; font-size: 15px; }
-.invoice-note { margin: 10px 0; padding: 9px 10px; border-left: 2px solid #c7d2c0; background: #fafbf9; color: #687368; font-size: 9px; line-height: 1.5; }
-.invoice-documents { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 13px; margin: 11px 0; padding-top: 9px; border-top: 1px solid #edf0e9; }
-.invoice-documents > strong { color: #526052; font-size: 9px; }
-.invoice-documents > small { color: #92978f; font-size: 9px; }
-.invoice-documents .text-action { max-width: 100%; overflow-wrap: anywhere; font-size: 9px; }
-.invoice-payment-form, .vendor-payment-form, .invoice-review-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 9px; margin-top: 12px; padding: 11px; border: 1px solid #e8ede4; border-radius: 4px; background: #fafbf9; }
-.invoice-payment-form label, .vendor-payment-form label, .invoice-review-actions label, .billing-settings-form label, .invoice-form-grid label { display: grid; flex: 1 1 180px; min-width: 0; gap: 5px; color: #687368; font-size: 9px; font-weight: 600; }
-.invoice-payment-form label span, .vendor-payment-form label span, .invoice-form-grid label span { color: #92978f; font-weight: 400; }
-.invoice-payment-form input, .vendor-payment-form input, .invoice-review-actions textarea, .billing-settings-form input, .invoice-form-grid input, .invoice-form-grid select, .invoice-form-grid textarea { width: 100%; min-width: 0; padding: 9px; border: 1px solid #e1e6dd; border-radius: 3px; background: #fff; color: #334138; font-size: 10px; }
-.invoice-payment-form input[type="file"], .vendor-payment-form input[type="file"], .invoice-form-grid input[type="file"] { padding: 6px; font-size: 9px; }
-.invoice-review-actions label { flex-basis: 100%; }
-.invoice-review-actions textarea, .invoice-form-grid textarea { resize: vertical; }
-.payment-review-message { margin: 10px 0 0; color: #60755c; font-size: 9px; font-weight: 600; }
-.invoice-audit { display: block; margin-top: 10px; color: #92978f; font-size: 8px; line-height: 1.5; }
-.billing-settings { display: grid; grid-template-columns: minmax(160px, .7fr) minmax(0, 1.6fr); gap: 14px; margin: 14px 0 20px; padding: 14px; border: 1px solid #e9ebe5; border-radius: 4px; background: #fafbf9; }
-.billing-settings h3 { margin-bottom: 5px; }
-.billing-settings p { margin: 0; color: #92978f; font-size: 9px; line-height: 1.5; }
-.billing-settings-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
-.billing-settings-form label { flex-basis: 180px; }
-.invoice-create-form { display: grid; gap: 12px; margin-bottom: 20px; padding: 14px; border: 1px solid #e9ebe5; border-radius: 4px; background: #fafbf9; }
-.invoice-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.invoice-form-grid label:has(textarea), .invoice-form-grid label:has(input[type="file"]) { grid-column: 1 / -1; }
-.invoice-form-hint { grid-column: 1 / -1; margin: -4px 0 0; color: #a45b5b; font-size: 9px; }
-.invoice-list-heading { display: flex; align-items: center; justify-content: space-between; margin: 21px 0 11px; }
-.invoice-list-heading span { color: #92978f; font-size: 9px; }
 
 @media (min-width: 1441px) { .page-shell { max-width: 1440px; } }
 @media (max-width: 980px) {
@@ -308,9 +268,6 @@ button { cursor: pointer; }
   .customer-home-grid .service-grid { grid-template-columns: 1fr; }
   .customer-home-grid .service-card { min-height: 0; }
   .workspace-dashboard { padding: 22px 15px; }.workspace-title { align-items: flex-start; flex-direction: column; }.clock-button { width: 100%; }
-  .billing-settings { grid-template-columns: 1fr; }.billing-settings-form { align-items: stretch; flex-direction: column; }.billing-settings-form label { flex-basis: auto; }.billing-settings-form button { align-self: flex-start; }
-  .invoice-form-grid { grid-template-columns: 1fr; }.invoice-form-grid label:has(textarea), .invoice-form-grid label:has(input[type="file"]) { grid-column: auto; }
-  .invoice-card-heading { flex-direction: column; }.invoice-status { align-self: flex-start; }.invoice-payment-form, .vendor-payment-form, .invoice-review-actions { align-items: stretch; flex-direction: column; }.invoice-payment-form label, .vendor-payment-form label, .invoice-review-actions label { flex-basis: auto; }.invoice-payment-form button, .vendor-payment-form button, .invoice-review-actions button { align-self: flex-start; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.metric-card { min-height: 70px; padding: 10px; }.metric-card strong { font-size: 19px; }
   .ticket-card { min-width: 0; padding: 13px; }.ticket-card-heading { flex-direction: column; }.ticket-card-heading select { max-width: none !important; width: 100%; }
   .external-assignee-form { grid-template-columns: 1fr; }.external-assignee-form label:first-child { grid-column: auto; }.note-form { align-items: stretch; flex-direction: column; }.note-form button { align-self: flex-end; }

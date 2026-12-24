@@ -13,8 +13,9 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Erases a customer's payment references, payment screenshots and the notes admins made when reviewing them. The invoices themselves stay as business
- * records. This uses plain SQL so that it does not depend on the billing screens.
+ * Erases what the app no longer collects but may still store from before: a customer's payment references, payment
+ * screenshots and admins' notes about them. The invoices themselves stay as business records. This uses plain SQL
+ * because the invoice code no longer maps those columns.
  */
 @Component
 class PaymentProofEraser {

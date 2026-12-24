@@ -77,6 +77,16 @@ npm.cmd run dev
 
 Open the local URL printed by Vite (normally `http://localhost:5173`). Vite proxies `/api` requests to the Java API on port 9090.
 
+## Run the API as a container
+
+`server/Dockerfile` builds the API with Maven and Java 21. On Render, create a Docker web service with root directory `server`. To build it locally:
+
+```powershell
+docker build -t centrix-api server
+```
+
+The container uses the `production` profile, so `JWT_SECRET`, `DATABASE_URL` (in `jdbc:postgresql://` form), `DATABASE_USERNAME`, and `DATABASE_PASSWORD` must be set. It listens on port 9090; set `PORT=9090` on Render.
+
 ## API
 
 - `POST /api/auth/signup` — `{ "name": "Sam", "email": "sam@example.com", "password": "at-least-8-characters", "accountType": "RESIDENTIAL_COMMUNITY", "propertyName": "Cedar Grove", "propertyAddress": "123 Main Street, Springfield" }`; use `CORPORATE` for a corporate building account. The database stores account type as `R` or `C`.

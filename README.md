@@ -86,6 +86,31 @@ cd ..\client
 npm.cmd test
 ```
 
+## Android, iPhone and iPad apps
+
+The apps in `client/android` and `client/ios` are built with [Capacitor](https://capacitorjs.com) 8 from the same React code as the website. They need Node.js 22 or later. Android builds need Android Studio on Windows, macOS or Linux. iPhone and iPad builds need a Mac with Xcode.
+
+Build the pages with the address of the API, then open the project:
+
+```powershell
+cd client
+npm.cmd install
+$env:VITE_API_URL = "https://api.example.com"
+$env:VITE_PRIVACY_POLICY_URL = "https://app.example.com/privacy"
+npm.cmd run build:app
+npx.cmd cap open android
+```
+
+On a Mac, finish with `npx cap open ios` instead. Run `build:app` again after every change to the frontend. To test with an API on your own computer, set `VITE_API_URL` to `http://10.0.2.2:9090` for the Android emulator. Release builds accept only HTTPS.
+
+The apps send API requests through the phone's own HTTP client, not the web view. The login cookies then work without changing the cookie or allowed-origin settings, and page scripts cannot read them. The apps do not support file upload or download.
+
+The app ID is `com.centrixfacilities.app`. It cannot change after the first store release. Raise `versionCode` and `versionName` in `client/android/app/build.gradle`, and the version and build number in Xcode, for every release.
+
+### Account deletion
+
+Everyone can delete their own account under **Your account** at the bottom of the page. `<website>/#delete-account` leads straight there, and is the link to give Google Play. Deletion erases the person's name, email, phone and property, and for customers also the text, messages and notification emails on their tickets. An anonymous record of each ticket stays: service, dates, status, rating and who was assigned. Unfinished customer tickets are canceled. An employee's unfinished tickets become unassigned, and their hours and notes stay without a name. The last super admin cannot delete their account. Invoice records and uploaded invoice files are not erased.
+
 ## Login security and production settings
 
 Signing in stores the login token in an `HttpOnly`, `SameSite=Strict` cookie that lasts 12 hours. Page scripts cannot read it, and it is not returned in the response body. Every write request (`POST`, `PUT`, `PATCH`), including login and signup, must also send a CSRF token; the frontend does this automatically. Signing out clears the cookie in that browser. It does not revoke a token that was already copied elsewhere, which stays valid until it expires.
@@ -119,6 +144,7 @@ Write requests need the CSRF token in an `X-XSRF-TOKEN` header along with the AP
 - `POST /api/auth/login` — `{ "email": "sam@example.com", "password": "at-least-8-characters" }`
 - `POST /api/auth/logout` — clears the session cookie.
 - `GET /api/users/me` — the signed-in account.
+- `POST /api/users/me/delete` — `{ "password": "..." }`; deletes the signed-in account and clears the session cookie.
 - `PUT /api/users/me/property-details` — save property type, name, and address for an existing account that has not completed its property details.
 - `POST/GET /api/tickets` and `GET /api/tickets/mine` — customer service requests and ticket history.
 - `GET/POST /api/tickets/{id}/conversation` — customer-visible ticket updates; replies to a pending update move the ticket to `IN_PROGRESS`.

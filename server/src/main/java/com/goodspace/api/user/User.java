@@ -158,6 +158,23 @@ public class User {
         this.accountStatus = accountStatus;
     }
 
+    /**
+     * Erases everything that identifies this person. The row stays because tickets, notes and attendance refer to it.
+     * It becomes a blocked customer, so it can't sign in or appear in staff lists.
+     */
+    public void erasePersonalDetails(String unusablePasswordHash) {
+        name = "Deleted account";
+        email = "deleted-" + id + "@deleted.invalid";
+        passwordHash = unusablePasswordHash;
+        accountType = null;
+        propertyName = null;
+        propertyAddress = null;
+        phoneNumber = null;
+        lastLoginAt = null;
+        role = UserRole.CUSTOMER;
+        accountStatus = AccountStatus.REJECTED;
+    }
+
     public void setRole(UserRole role) {
         this.role = role;
     }

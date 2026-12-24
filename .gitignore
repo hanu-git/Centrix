@@ -1,3 +1,6 @@
 server/src/main/resources/application-local.yml
 server/src/main/resources/application-local.yaml
 server/uploads/
+
+# Phone app web files
+client/dist-app/

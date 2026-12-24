@@ -1,0 +1,75 @@
+/* Phones and tablets: larger text and touch targets, and room for notches and system bars. */
+
+:root {
+  --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+}
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left); }
+.modal-backdrop { padding: calc(20px + var(--inset-top)) calc(20px + var(--inset-right)) calc(20px + var(--inset-bottom)) calc(20px + var(--inset-left)); }
+
+.account-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
+.account-panel h2 { margin: 0 0 4px; color: #293b31; font-size: 16px; font-weight: 500; }
+.account-panel p { margin: 0; color: #687368; font-size: 11px; overflow-wrap: anywhere; }
+.account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.privacy-link { color: #55725a; font-size: 11px; font-weight: 600; }
+.form-column > .privacy-link { display: block; margin-top: 16px; text-align: center; }
+.delete-account-summary { color: #526052; font-size: 12px; line-height: 1.6; }
+.delete-account-summary p { margin: 0; font-weight: 600; }
+.delete-account-summary ul { margin: 8px 0 0; padding-left: 18px; }
+.submit-button.delete-account-button { justify-content: center; background: #a14d4d; }
+.submit-button.delete-account-button:hover:not(:disabled) { background: #873d3d; }
+
+@media (pointer: coarse), (max-width: 760px) {
+  a, button, label, select { touch-action: manipulation; }
+
+  .card-eyebrow, .service-kicker, .story-label, .priority-pill, .ticket-age { font-size: 11px; }
+  .copyright, .form-footnote, .profile-summary small, .account-type-option small, .customer-shortcuts span,
+  .ticket-number, .ticket-meta, .status-pill, .metric-card span, .staff-note small, .conversation-meta,
+  .conversation-meta strong, .conversation-reply-context, .response-pending, .empty-conversation,
+  .assignment-row label, .assigned-label, .external-assignee-form label, .vendor-details, .employee-row small,
+  .completion-confirmed small, .account-type-badge, .service-count, .floating-note { font-size: 12px; }
+  .form-intro, .pending-card .form-intro, .auth-form label, .form-error, .form-success, .profile-summary strong,
+  .service-card p, .account-type-fieldset legend, .customer-shortcuts a, .text-action, .completed-ticket-toggle,
+  .completion-choice p, .completion-confirmed, .completion-form > strong, .ticket-conversation > strong,
+  .customer-feedback-note, .small-button, .header-signout, .signup-kind-switch button, .mode-switch button,
+  .empty-state, .loading-card, .workspace-title p, .dashboard-heading p, .service-heading p, .story-copy p,
+  .account-panel p, .privacy-link, .delete-account-summary { font-size: 13px !important; }
+  .ticket-card > p, .staff-note p, .conversation-message-row p, .employee-row strong, .account-type-option strong,
+  .submit-button, .rating-options span { font-size: 14px; }
+  .service-card h3, .ticket-card-heading h3 { font-size: 15px; }
+  .story-footer { display: none; }
+
+  /* iOS zooms the page when a field with text under 16px gets focus. */
+  .page-shell input:not([type="radio"]):not([type="checkbox"]), .page-shell select, .page-shell textarea { font-size: 16px !important; }
+
+  .submit-button, .small-button, .header-signout, .mode-switch button, .signup-kind-switch button,
+  .customer-shortcuts a, .completed-ticket-toggle, .text-action, .privacy-link, .brand, .page-shell select { min-height: 44px; }
+  .text-action, .privacy-link { display: inline-flex; align-items: center; gap: 4px; }
+  .form-column > .privacy-link { display: flex; justify-content: center; }
+  .service-card .text-action { margin-top: 4px; }
+  .modal-close, .rating-options span { width: 44px; height: 44px; }
+  .modal-close { top: 10px; right: 10px; }
+  .customer-shortcuts { top: calc(4px + var(--inset-top)); }
+  .customer-services, .customer-requests { scroll-margin-top: calc(72px + var(--inset-top)); }
+}
+
+/* With the keyboard open or a phone on its side, a dialog may be taller than the screen. */
+@media (max-height: 560px) {
+  .modal-backdrop { padding-block: calc(8px + var(--inset-top)) calc(8px + var(--inset-bottom)); }
+  .request-modal { max-height: 100%; }
+}
+
+/* Larger text needs the space that the sign-in illustration takes up. */
+@media (max-width: 760px) {
+  .illustration { display: none; }
+  .story-panel { min-height: 0; padding-bottom: 27px; }
+  .customer-shortcuts a { gap: 5px; padding-inline: 4px; white-space: nowrap; }
+}
+@media (pointer: coarse) and (min-width: 761px) and (max-width: 1100px) {
+  .illustration { inset-block-start: 330px; }
+  .story-panel { min-height: 680px; }
+}

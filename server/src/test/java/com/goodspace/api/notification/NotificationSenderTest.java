@@ -65,6 +65,7 @@ class NotificationSenderTest {
         registry.add("centrix.mail.username", () -> LOGIN);
         registry.add("centrix.mail.password", () -> PASSWORD);
         registry.add("centrix.mail.from", () -> "Centrix <alerts@centrix.test>");
+        registry.add("centrix.mail.support-address", () -> "support@centrix.test");
         registry.add("centrix.mail.security", () -> "NONE");
         registry.add("centrix.mail.max-attempts", () -> MAX_ATTEMPTS);
         // The tests start each run themselves.
@@ -100,6 +101,7 @@ class NotificationSenderTest {
         assertEquals(1, received.length);
         assertEquals(employee, received[0].getAllRecipients()[0].toString());
         assertEquals("Centrix <alerts@centrix.test>", received[0].getFrom()[0].toString());
+        assertEquals("support@centrix.test", received[0].getReplyTo()[0].toString());
         assertTrue(received[0].getSubject().startsWith("Centrix ticket assigned: #"));
         assertTrue(received[0].getContent().toString().contains("Lift stuck – 2nd floor"));
         NotificationOutbox row = onlyRow();
@@ -203,7 +205,7 @@ class NotificationSenderTest {
         startMailServer(PASSWORD);
         assignTicket();
         MailSettings unconfigured = new MailSettings(
-                "", smtpPort, "", "", "", MailSettings.Security.NONE, MAX_ATTEMPTS, Duration.ofHours(24));
+                "", smtpPort, "", "", "", "", MailSettings.Security.NONE, MAX_ATTEMPTS, Duration.ofHours(24));
 
         new NotificationSender(notifications, mailSender, unconfigured, transactions).sendDue();
 
@@ -224,6 +226,8 @@ class NotificationSenderTest {
         var ticket = tickets.create(customer.getEmail(), new TicketService.CreateTicketRequest(
                 "Lifts", "Lift stuck – 2nd floor", "5550101"));
         tickets.assignEmployee(ticket.id(), employee.getId());
+        // Keep only the employee's email, so that each test follows a single row.
+        jdbc.update("DELETE FROM notification_outbox WHERE recipient_email <> ?", employee.getEmail());
         return employee.getEmail();
     }
 

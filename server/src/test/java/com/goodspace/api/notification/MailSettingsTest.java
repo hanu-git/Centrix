@@ -31,6 +31,6 @@ class MailSettingsTest {
 
     private MailSettings settings(String host, String username, String password, String from) {
         return new MailSettings(
-                host, 587, username, password, from, MailSettings.Security.STARTTLS, 5, Duration.ofHours(24));
+                host, 587, username, password, from, "", MailSettings.Security.STARTTLS, 5, Duration.ofHours(24));
     }
 }

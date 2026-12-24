@@ -13,6 +13,7 @@ public record MailSettings(
         String username,
         String password,
         String from,
+        String supportAddress,
         @DefaultValue("STARTTLS") Security security,
         @DefaultValue("5") int maxAttempts,
         @DefaultValue("24h") Duration maxAge) {
@@ -37,6 +38,10 @@ public record MailSettings(
         if (blank(username) && !blank(password)) missing.add("CENTRIX_MAIL_USERNAME");
         if (!blank(username) && blank(password)) missing.add("CENTRIX_MAIL_PASSWORD");
         return missing;
+    }
+
+    public boolean hasSupportAddress() {
+        return !blank(supportAddress);
     }
 
     public boolean authenticated() {

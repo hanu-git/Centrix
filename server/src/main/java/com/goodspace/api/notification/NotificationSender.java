@@ -95,6 +95,9 @@ public class NotificationSender {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
             helper.setFrom(settings.from());
+            if (settings.hasSupportAddress()) {
+                helper.setReplyTo(settings.supportAddress());
+            }
             helper.setTo(email.recipient());
             helper.setSubject(email.subject());
             helper.setText(email.body());

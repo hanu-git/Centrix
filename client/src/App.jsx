@@ -1096,6 +1096,18 @@ function AdminInvoices() {
     }
   }
 
+  async function markPaid(invoice, paid) {
+    setError("");
+    setSuccess("");
+    try {
+      const updated = await request(`/api/admin/invoices/${invoice.id}/paid`, { method: "PUT", body: { paid } });
+      setInvoices((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      setSuccess(`${updated.invoiceNumber} marked as ${paid ? "paid" : "not paid"}.`);
+    } catch (markError) {
+      setError(markError.message);
+    }
+  }
+
   async function download(invoice, documentItem) {
     try {
       await downloadInvoiceDocument(
@@ -1110,7 +1122,7 @@ function AdminInvoices() {
   return (
     <section className="ticket-section invoice-section admin-billing">
       <div className="service-heading">
-        <div><span className="service-kicker">RECORDS · ADMIN ONLY</span><h2>Invoices & vendor bills</h2><p>Keep a record of customer invoices and vendor bills. Payments are handled outside this app.</p></div>
+        <div><span className="service-kicker">RECORDS · ADMIN ONLY</span><h2>Invoices & vendor bills</h2><p>Keep a record of customer invoices and vendor bills. Payments are handled outside this app. Marking one as paid is for your own tracking, and customers don’t see it.</p></div>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {success && <p className="form-success" role="status">{success}</p>}
@@ -1180,6 +1192,7 @@ function AdminInvoices() {
             <article className="invoice-card" key={invoice.id}>
               <div className="invoice-card-heading">
                 <div><span className="ticket-number">{invoice.invoiceNumber} · {invoice.type === "CUSTOMER" ? "Customer invoice" : "Vendor bill"}</span><h3>{invoice.description}</h3></div>
+                <span className={`invoice-status ${invoice.paid ? "invoice-status-paid" : ""}`}>{invoice.paid ? "Paid" : "Not paid"}</span>
               </div>
               <div className="invoice-summary">
                 <strong>{formatCurrency(invoice.amount, invoice.currency)}</strong>
@@ -1198,6 +1211,12 @@ function AdminInvoices() {
                     {documentItem.originalFilename}
                   </button>
                 ))}
+              </div>
+              <div className="invoice-paid-row">
+                {invoice.paid ? <>
+                  {invoice.paidAt && <small>Marked paid {formatDate(invoice.paidAt)}</small>}
+                  <button className="text-action" onClick={() => markPaid(invoice, false)} type="button">Undo, not paid</button>
+                </> : <button className="small-button" onClick={() => markPaid(invoice, true)} type="button">Mark as paid</button>}
               </div>
               <small className="invoice-audit">Created by {invoice.createdByName} · Updated by {invoice.updatedByName || "—"} · {formatDate(invoice.updatedAt)}</small>
             </article>

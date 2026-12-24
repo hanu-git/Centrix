@@ -250,6 +250,9 @@ button { cursor: pointer; }
 .invoice-card { min-width: 0; padding: 15px; border: 1px solid #e9ebe5; border-radius: 4px; background: #fff; }
 .invoice-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .invoice-card-heading h3 { margin: 5px 0 0; color: #3d4c40; font-size: 12px; font-weight: 600; }
+.invoice-status { flex: 0 0 auto; padding: 6px 9px; border-radius: 20px; background: #fff4e3; color: #9a7134; font-size: 8px; font-weight: 700; text-align: center; }
+.invoice-status-paid { background: #eaf4eb; color: #4c7953; }
+.invoice-paid-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: #60755c; }
 .invoice-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 12px 0; color: #92978f; font-size: 9px; line-height: 1.5; }
 .invoice-summary strong { color: #425a47; font-size: 15px; }
 .invoice-documents { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 13px; margin: 11px 0; padding-top: 9px; border-top: 1px solid #edf0e9; }
@@ -294,7 +297,7 @@ button { cursor: pointer; }
   .customer-home-grid .service-card { min-height: 0; }
   .workspace-dashboard { padding: 22px 15px; }.workspace-title { align-items: flex-start; flex-direction: column; }.clock-button { width: 100%; }
   .invoice-form-grid { grid-template-columns: 1fr; }.invoice-form-grid label:has(textarea), .invoice-form-grid label:has(input[type="file"]) { grid-column: auto; }
-  .invoice-card-heading { flex-direction: column; }
+  .invoice-card-heading { flex-direction: column; }.invoice-status { align-self: flex-start; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.metric-card { min-height: 70px; padding: 10px; }.metric-card strong { font-size: 19px; }
   .ticket-card { min-width: 0; padding: 13px; }.ticket-card-heading { flex-direction: column; }.ticket-card-heading select { max-width: none !important; width: 100%; }
   .external-assignee-form { grid-template-columns: 1fr; }.external-assignee-form label:first-child { grid-column: auto; }.note-form { align-items: stretch; flex-direction: column; }.note-form button { align-self: flex-end; }

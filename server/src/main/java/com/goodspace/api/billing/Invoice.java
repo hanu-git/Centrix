@@ -81,6 +81,9 @@ public class Invoice {
     @JoinColumn(name = "updated_by", foreignKey = @ForeignKey(name = "invoices_updated_by_fkey"))
     private User updatedBy;
 
+    @Column(name = "paid_at")
+    private Instant paidAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -138,6 +141,8 @@ public class Invoice {
     public String getVendorAddress() { return vendorAddress; }
     public User getCreatedBy() { return createdBy; }
     public User getUpdatedBy() { return updatedBy; }
+    public boolean isPaid() { return status == InvoiceStatus.PAID; }
+    public Instant getPaidAt() { return paidAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public List<InvoiceDocument> getDocuments() { return documents; }
@@ -145,5 +150,15 @@ public class Invoice {
     public void addDocument(InvoiceDocument document) {
         documents.add(document);
         document.setInvoice(this);
+    }
+
+    /** Repeating the current state changes nothing, so the original date is kept. */
+    public void markPaid(boolean paid, User updatedBy) {
+        if (paid == isPaid()) {
+            return;
+        }
+        this.status = paid ? InvoiceStatus.PAID : InvoiceStatus.AWAITING_PAYMENT;
+        this.paidAt = paid ? Instant.now() : null;
+        this.updatedBy = updatedBy;
     }
 }

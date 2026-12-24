@@ -95,18 +95,28 @@ public class InvoiceService {
         if (upload != null && !upload.isEmpty()) {
             addDocument(invoice, upload, creator);
         }
-        return view(invoice);
+        return adminView(invoice);
+    }
+
+    /** Admin bookkeeping only. No payment is taken, and customers are not shown the result. */
+    @Transactional
+    public InvoiceView markPaid(long invoiceId, boolean paid, String adminEmail) {
+        Invoice invoice = invoices.findById(invoiceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found."));
+        invoice.markPaid(paid, userByEmail(adminEmail));
+        invoices.saveAndFlush(invoice);
+        return adminView(invoice);
     }
 
     @Transactional
     public List<InvoiceView> allInvoices() {
-        return invoices.findAllByOrderByCreatedAtDesc().stream().map(this::view).toList();
+        return invoices.findAllByOrderByCreatedAtDesc().stream().map(this::adminView).toList();
     }
 
     @Transactional
     public List<InvoiceView> customerInvoices(String customerEmail) {
         User customer = userByEmail(customerEmail);
-        return invoices.findByCustomerIdOrderByCreatedAtDesc(customer.getId()).stream().map(this::view).toList();
+        return invoices.findByCustomerIdOrderByCreatedAtDesc(customer.getId()).stream().map(this::customerView).toList();
     }
 
     @Transactional
@@ -191,7 +201,15 @@ public class InvoiceService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private InvoiceView view(Invoice invoice) {
+    private InvoiceView adminView(Invoice invoice) {
+        return view(invoice, invoice.isPaid(), invoice.getPaidAt());
+    }
+
+    private InvoiceView customerView(Invoice invoice) {
+        return view(invoice, null, null);
+    }
+
+    private InvoiceView view(Invoice invoice, Boolean paid, Instant paidAt) {
         User customer = invoice.getCustomer();
         ServiceTicket ticket = invoice.getTicket();
         return new InvoiceView(
@@ -217,6 +235,8 @@ public class InvoiceService {
                 invoice.getUpdatedBy() == null ? null : invoice.getUpdatedBy().getName(),
                 invoice.getCreatedAt(),
                 invoice.getUpdatedAt(),
+                paid,
+                paidAt,
                 invoice.getDocuments().stream()
                         .filter(document -> document.getType() == InvoiceDocumentType.INVOICE)
                         .map(document -> new InvoiceDocumentView(
@@ -239,6 +259,9 @@ public class InvoiceService {
             @Size(max = 30) String vendorPhone,
             @Size(max = 120) String vendorCompany,
             @Size(max = 500) String vendorAddress) {
+    }
+
+    public record PaidRequest(@NotNull Boolean paid) {
     }
 
     public record InvoiceView(
@@ -264,6 +287,8 @@ public class InvoiceService {
             String updatedByName,
             Instant createdAt,
             Instant updatedAt,
+            Boolean paid,
+            Instant paidAt,
             List<InvoiceDocumentView> documents) {
     }
 

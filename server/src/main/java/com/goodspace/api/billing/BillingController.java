@@ -14,6 +14,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,6 +51,14 @@ public class BillingController {
             @Valid @RequestPart("invoice") InvoiceService.CreateInvoiceRequest request,
             @RequestPart(value = "document", required = false) MultipartFile document) {
         return billing.create(request, document, principal.getName());
+    }
+
+    @PutMapping(path = "/api/admin/invoices/{id}/paid", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public InvoiceService.InvoiceView markPaid(
+            Principal principal,
+            @PathVariable long id,
+            @Valid @RequestBody InvoiceService.PaidRequest request) {
+        return billing.markPaid(id, request.paid(), principal.getName());
     }
 
     @GetMapping("/api/admin/invoices/{invoiceId}/documents/{documentId}")

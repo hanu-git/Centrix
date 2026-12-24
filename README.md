@@ -89,11 +89,11 @@ The startup log says whether email is on, or which variables are missing. Failed
 
 ## Invoice records
 
-Centrix is for reporting and tracking maintenance issues. It does not take or track payments, which are arranged separately. Admins and super admins can record customer invoices linked to that customer's service ticket, and vendor bills. Customers can view only their own invoices. Employee accounts do not have access to invoices.
+Centrix is for reporting and tracking maintenance issues. It does not take payments, which are arranged separately. Admins and super admins can record customer invoices linked to that customer's service ticket, and vendor bills. Admins can mark either as paid, or undo it, for their own tracking; customers are not shown this. Customers can view only their own invoices. Employee accounts do not have access to invoices.
 
 Invoice files accept PDF, PNG, JPG, and WebP files up to 10 MB. Files are stored outside the web root under `server\uploads\invoices` by default, with generated storage names and authenticated download endpoints. Set `CENTRIX_INVOICE_STORAGE_DIR` to use persistent storage outside the server directory in deployments; back up this directory along with the database.
 
-Migration V12 also created columns and a `billing_payment_settings` table for payments. Those, and payment proofs uploaded to earlier versions, are kept but no longer shown or changed.
+Migration V12 also created `payment_reference` and `admin_note` columns and a `billing_payment_settings` table for in-app payments. Those, and payment proofs uploaded to earlier versions, are kept but no longer shown or changed.
 
 4. Build and start the API from the server directory:
 

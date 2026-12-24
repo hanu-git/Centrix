@@ -12,6 +12,11 @@ application-local.properties
 .env
 .env.*
 !.env.example
+!client/.env.app
+
+# Android signing keys
+*.jks
+*.keystore
 
 # Runtime uploads
 server/uploads/

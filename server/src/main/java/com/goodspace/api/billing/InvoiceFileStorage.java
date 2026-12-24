@@ -22,7 +22,7 @@ public class InvoiceFileStorage {
 
     public StoredFile store(MultipartFile upload) {
         if (upload == null || upload.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an invoice or payment proof file.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an invoice file.");
         }
         if (upload.getSize() > MAX_FILE_SIZE) {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "Files must be 10 MB or smaller.");

@@ -73,12 +73,6 @@ public class Invoice {
     @Column(name = "vendor_address", length = 500)
     private String vendorAddress;
 
-    @Column(name = "payment_reference", length = 100)
-    private String paymentReference;
-
-    @Column(name = "admin_note", length = 1000)
-    private String adminNote;
-
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by", nullable = false, foreignKey = @ForeignKey(name = "invoices_created_by_fkey"))
     private User createdBy;
@@ -135,7 +129,6 @@ public class Invoice {
     public Long getId() { return id; }
     public String getInvoiceNumber() { return invoiceNumber; }
     public InvoiceType getType() { return type; }
-    public InvoiceStatus getStatus() { return status; }
     public User getCustomer() { return customer; }
     public ServiceTicket getTicket() { return ticket; }
     public String getDescription() { return description; }
@@ -146,10 +139,9 @@ public class Invoice {
     public String getVendorPhone() { return vendorPhone; }
     public String getVendorCompany() { return vendorCompany; }
     public String getVendorAddress() { return vendorAddress; }
-    public String getPaymentReference() { return paymentReference; }
-    public String getAdminNote() { return adminNote; }
     public User getCreatedBy() { return createdBy; }
     public User getUpdatedBy() { return updatedBy; }
+    public boolean isPaid() { return status == InvoiceStatus.PAID; }
     public Instant getPaidAt() { return paidAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
@@ -160,23 +152,13 @@ public class Invoice {
         document.setInvoice(this);
     }
 
-    public void submitPayment(String paymentReference, User updatedBy) {
-        this.paymentReference = paymentReference;
-        this.adminNote = null;
-        this.status = InvoiceStatus.PAYMENT_REVIEW;
-        this.updatedBy = updatedBy;
-    }
-
-    public void reviewPayment(boolean approved, String note, User updatedBy) {
-        this.adminNote = note;
-        this.status = approved ? InvoiceStatus.PAID : InvoiceStatus.AWAITING_PAYMENT;
-        this.paidAt = approved ? Instant.now() : null;
-        this.updatedBy = updatedBy;
-    }
-
-    public void markVendorPaid(User updatedBy) {
-        this.status = InvoiceStatus.PAID;
-        this.paidAt = Instant.now();
+    /** Repeating the current state changes nothing, so the original date is kept. */
+    public void markPaid(boolean paid, User updatedBy) {
+        if (paid == isPaid()) {
+            return;
+        }
+        this.status = paid ? InvoiceStatus.PAID : InvoiceStatus.AWAITING_PAYMENT;
+        this.paidAt = paid ? Instant.now() : null;
         this.updatedBy = updatedBy;
     }
 }

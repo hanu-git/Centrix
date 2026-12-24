@@ -4,5 +4,5 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface InvoiceDocumentRepository extends JpaRepository<InvoiceDocument, Long> {
-    Optional<InvoiceDocument> findByIdAndInvoiceId(Long id, Long invoiceId);
+    Optional<InvoiceDocument> findByIdAndInvoiceIdAndType(Long id, Long invoiceId, InvoiceDocumentType type);
 }

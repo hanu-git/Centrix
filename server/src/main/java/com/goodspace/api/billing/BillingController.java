@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -54,32 +53,12 @@ public class BillingController {
         return billing.create(request, document, principal.getName());
     }
 
-    @PostMapping(path = "/api/admin/invoices/{id}/review-payment", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public InvoiceService.InvoiceView reviewPayment(
+    @PutMapping(path = "/api/admin/invoices/{id}/paid", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public InvoiceService.InvoiceView markPaid(
             Principal principal,
             @PathVariable long id,
-            @Valid @RequestBody InvoiceService.ReviewPaymentRequest request) {
-        return billing.reviewCustomerPayment(id, request, principal.getName());
-    }
-
-    @PostMapping(path = "/api/admin/invoices/{id}/mark-paid", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public InvoiceService.InvoiceView markVendorPaid(
-            Principal principal,
-            @PathVariable long id,
-            @RequestPart(value = "paymentProof", required = false) MultipartFile paymentProof) {
-        return billing.markVendorPaid(id, paymentProof, principal.getName());
-    }
-
-    @GetMapping("/api/admin/invoices/payment-details")
-    public InvoiceService.PaymentDetails adminPaymentDetails() {
-        return billing.paymentDetails();
-    }
-
-    @PutMapping(path = "/api/admin/invoices/payment-details", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public InvoiceService.PaymentDetails updatePaymentDetails(
-            Principal principal,
-            @Valid @RequestBody InvoiceService.PaymentDetailsRequest request) {
-        return billing.updatePaymentDetails(request, principal.getName());
+            @Valid @RequestBody InvoiceService.PaidRequest request) {
+        return billing.markPaid(id, request.paid(), principal.getName());
     }
 
     @GetMapping("/api/admin/invoices/{invoiceId}/documents/{documentId}")
@@ -90,20 +69,6 @@ public class BillingController {
     @GetMapping("/api/customer/invoices")
     public List<InvoiceService.InvoiceView> customerInvoices(Principal principal) {
         return billing.customerInvoices(principal.getName());
-    }
-
-    @PostMapping(path = "/api/customer/invoices/{id}/payment-proof", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public InvoiceService.InvoiceView submitPaymentProof(
-            Principal principal,
-            @PathVariable long id,
-            @RequestPart("document") MultipartFile document,
-            @RequestParam(value = "paymentReference", required = false) String paymentReference) {
-        return billing.submitPaymentProof(id, document, paymentReference, principal.getName());
-    }
-
-    @GetMapping("/api/customer/invoices/payment-details")
-    public InvoiceService.PaymentDetails customerPaymentDetails() {
-        return billing.paymentDetails();
     }
 
     @GetMapping("/api/customer/invoices/{invoiceId}/documents/{documentId}")

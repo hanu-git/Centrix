@@ -1,7 +1,7 @@
 package com.goodspace.api.admin;
 
 import com.goodspace.api.attendance.AttendanceService;
-import com.goodspace.api.notification.NotificationOutbox;
+import com.goodspace.api.notification.DeliveryStatus;
 import com.goodspace.api.notification.NotificationOutboxRepository;
 import com.goodspace.api.ticket.TicketService;
 import com.goodspace.api.ticket.TicketStatus;
@@ -154,7 +154,10 @@ public class AdminController {
                         item.getSubject(),
                         item.getBody(),
                         item.getCreatedAt(),
-                        item.getDeliveryStatus()))
+                        item.getDeliveryStatus(),
+                        item.getAttemptCount(),
+                        item.getSentAt(),
+                        item.getLastError()))
                 .toList();
     }
 
@@ -196,6 +199,9 @@ public class AdminController {
             String subject,
             String body,
             Instant createdAt,
-            String deliveryStatus) {
+            DeliveryStatus deliveryStatus,
+            int attemptCount,
+            Instant sentAt,
+            String lastError) {
     }
 }

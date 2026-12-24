@@ -27,7 +27,6 @@ import org.springframework.web.server.ResponseStatusException;
 public class InvoiceService {
     private final InvoiceRepository invoices;
     private final InvoiceDocumentRepository documents;
-    private final BillingPaymentSettingsRepository paymentSettings;
     private final UserRepository users;
     private final ServiceTicketRepository tickets;
     private final InvoiceFileStorage fileStorage;
@@ -35,13 +34,11 @@ public class InvoiceService {
     public InvoiceService(
             InvoiceRepository invoices,
             InvoiceDocumentRepository documents,
-            BillingPaymentSettingsRepository paymentSettings,
             UserRepository users,
             ServiceTicketRepository tickets,
             InvoiceFileStorage fileStorage) {
         this.invoices = invoices;
         this.documents = documents;
-        this.paymentSettings = paymentSettings;
         this.users = users;
         this.tickets = tickets;
         this.fileStorage = fileStorage;
@@ -96,20 +93,30 @@ public class InvoiceService {
                 creator);
         invoices.saveAndFlush(invoice);
         if (upload != null && !upload.isEmpty()) {
-            addDocument(invoice, InvoiceDocumentType.INVOICE, upload, creator);
+            addDocument(invoice, upload, creator);
         }
-        return view(invoice);
+        return adminView(invoice);
+    }
+
+    /** Admin bookkeeping only. No payment is taken, and customers are not shown the result. */
+    @Transactional
+    public InvoiceView markPaid(long invoiceId, boolean paid, String adminEmail) {
+        Invoice invoice = invoices.findById(invoiceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found."));
+        invoice.markPaid(paid, userByEmail(adminEmail));
+        invoices.saveAndFlush(invoice);
+        return adminView(invoice);
     }
 
     @Transactional
     public List<InvoiceView> allInvoices() {
-        return invoices.findAllByOrderByCreatedAtDesc().stream().map(this::view).toList();
+        return invoices.findAllByOrderByCreatedAtDesc().stream().map(this::adminView).toList();
     }
 
     @Transactional
     public List<InvoiceView> customerInvoices(String customerEmail) {
         User customer = userByEmail(customerEmail);
-        return invoices.findByCustomerIdOrderByCreatedAtDesc(customer.getId()).stream().map(this::view).toList();
+        return invoices.findByCustomerIdOrderByCreatedAtDesc(customer.getId()).stream().map(this::customerView).toList();
     }
 
     @Transactional
@@ -140,73 +147,6 @@ public class InvoiceService {
     }
 
     @Transactional
-    public InvoiceView submitPaymentProof(
-            long invoiceId, MultipartFile upload, String paymentReference, String customerEmail) {
-        User customer = userByEmail(customerEmail);
-        Invoice invoice = invoices.findByIdAndCustomerId(invoiceId, customer.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found."));
-        if (invoice.getType() != InvoiceType.CUSTOMER || invoice.getStatus() != InvoiceStatus.AWAITING_PAYMENT) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This invoice is not awaiting a payment submission.");
-        }
-        String reference = optional(paymentReference);
-        if (reference != null && reference.length() > 100) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment references must be 100 characters or fewer.");
-        }
-        addDocument(invoice, InvoiceDocumentType.CUSTOMER_PAYMENT_PROOF, upload, customer);
-        invoice.submitPayment(reference, customer);
-        return view(invoice);
-    }
-
-    @Transactional
-    public InvoiceView reviewCustomerPayment(long invoiceId, ReviewPaymentRequest request, String adminEmail) {
-        Invoice invoice = invoiceById(invoiceId);
-        if (invoice.getType() != InvoiceType.CUSTOMER || invoice.getStatus() != InvoiceStatus.PAYMENT_REVIEW) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This customer invoice has no payment awaiting review.");
-        }
-        String note = optional(request.note());
-        if (!request.approved() && (note == null || note.isBlank())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Add a note explaining why the payment proof was rejected.");
-        }
-        invoice.reviewPayment(request.approved(), note, userByEmail(adminEmail));
-        return view(invoice);
-    }
-
-    @Transactional
-    public InvoiceView markVendorPaid(long invoiceId, MultipartFile paymentProof, String adminEmail) {
-        Invoice invoice = invoiceById(invoiceId);
-        if (invoice.getType() != InvoiceType.VENDOR || invoice.getStatus() != InvoiceStatus.AWAITING_PAYMENT) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This vendor invoice is not awaiting payment.");
-        }
-        User admin = userByEmail(adminEmail);
-        if (paymentProof != null && !paymentProof.isEmpty()) {
-            addDocument(invoice, InvoiceDocumentType.VENDOR_PAYMENT_PROOF, paymentProof, admin);
-        }
-        invoice.markVendorPaid(admin);
-        return view(invoice);
-    }
-
-    @Transactional
-    public PaymentDetails paymentDetails() {
-        return paymentSettings.findById((short) 1)
-                .map(settings -> new PaymentDetails(settings.getUpiId(), settings.getGpayPhone(), settings.getUpdatedAt()))
-                .orElseThrow(() -> new IllegalStateException("Billing payment settings have not been initialized."));
-    }
-
-    @Transactional
-    public PaymentDetails updatePaymentDetails(PaymentDetailsRequest request, String adminEmail) {
-        String upiId = optional(request.upiId());
-        String gpayPhone = optional(request.gpayPhone());
-        if ((upiId == null || upiId.isBlank()) && (gpayPhone == null || gpayPhone.isBlank())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide at least one UPI ID or Google Pay phone number.");
-        }
-        BillingPaymentSettings settings = paymentSettings.findById((short) 1)
-                .orElseThrow(() -> new IllegalStateException("Billing payment settings have not been initialized."));
-        settings.update(upiId, gpayPhone, userByEmail(adminEmail));
-        paymentSettings.saveAndFlush(settings);
-        return new PaymentDetails(settings.getUpiId(), settings.getGpayPhone(), settings.getUpdatedAt());
-    }
-
-    @Transactional
     public DownloadedDocument adminDocument(long invoiceId, long documentId) {
         return download(invoices.findById(invoiceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found.")), documentId);
@@ -221,7 +161,8 @@ public class InvoiceService {
     }
 
     private DownloadedDocument download(Invoice invoice, long documentId) {
-        InvoiceDocument document = documents.findByIdAndInvoiceId(documentId, invoice.getId())
+        InvoiceDocument document = documents
+                .findByIdAndInvoiceIdAndType(documentId, invoice.getId(), InvoiceDocumentType.INVOICE)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found."));
         Path path = fileStorage.resolve(document.getStorageKey());
         return new DownloadedDocument(
@@ -231,10 +172,10 @@ public class InvoiceService {
                 document.getFileSize());
     }
 
-    private void addDocument(Invoice invoice, InvoiceDocumentType type, MultipartFile upload, User uploader) {
+    private void addDocument(Invoice invoice, MultipartFile upload, User uploader) {
         InvoiceFileStorage.StoredFile stored = fileStorage.store(upload);
         InvoiceDocument document = new InvoiceDocument(
-                type,
+                InvoiceDocumentType.INVOICE,
                 stored.storageKey(),
                 stored.originalFilename(),
                 stored.contentType(),
@@ -242,11 +183,6 @@ public class InvoiceService {
                 uploader);
         invoice.addDocument(document);
         documents.save(document);
-    }
-
-    private Invoice invoiceById(long id) {
-        return invoices.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found."));
     }
 
     private User userByEmail(String email) {
@@ -265,14 +201,21 @@ public class InvoiceService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private InvoiceView view(Invoice invoice) {
+    private InvoiceView adminView(Invoice invoice) {
+        return view(invoice, invoice.isPaid(), invoice.getPaidAt());
+    }
+
+    private InvoiceView customerView(Invoice invoice) {
+        return view(invoice, null, null);
+    }
+
+    private InvoiceView view(Invoice invoice, Boolean paid, Instant paidAt) {
         User customer = invoice.getCustomer();
         ServiceTicket ticket = invoice.getTicket();
         return new InvoiceView(
                 invoice.getId(),
                 invoice.getInvoiceNumber(),
                 invoice.getType(),
-                invoice.getStatus(),
                 customer == null ? null : customer.getId(),
                 customer == null ? null : customer.getName(),
                 customer == null ? null : customer.getEmail(),
@@ -288,16 +231,16 @@ public class InvoiceService {
                 invoice.getVendorPhone(),
                 invoice.getVendorCompany(),
                 invoice.getVendorAddress(),
-                invoice.getPaymentReference(),
-                invoice.getAdminNote(),
                 invoice.getCreatedBy().getName(),
                 invoice.getUpdatedBy() == null ? null : invoice.getUpdatedBy().getName(),
                 invoice.getCreatedAt(),
                 invoice.getUpdatedAt(),
-                invoice.getPaidAt(),
-                invoice.getDocuments().stream().map(document -> new InvoiceDocumentView(
+                paid,
+                paidAt,
+                invoice.getDocuments().stream()
+                        .filter(document -> document.getType() == InvoiceDocumentType.INVOICE)
+                        .map(document -> new InvoiceDocumentView(
                         document.getId(),
-                        document.getType(),
                         document.getOriginalFilename(),
                         document.getContentType(),
                         document.getFileSize(),
@@ -318,21 +261,13 @@ public class InvoiceService {
             @Size(max = 500) String vendorAddress) {
     }
 
-    public record ReviewPaymentRequest(
-            @NotNull Boolean approved,
-            @Size(max = 1000) String note) {
-    }
-
-    public record PaymentDetailsRequest(
-            @Size(max = 120) String upiId,
-            @Size(max = 30) String gpayPhone) {
+    public record PaidRequest(@NotNull Boolean paid) {
     }
 
     public record InvoiceView(
             long id,
             String invoiceNumber,
             InvoiceType type,
-            InvoiceStatus status,
             Long customerId,
             String customerName,
             String customerEmail,
@@ -348,19 +283,17 @@ public class InvoiceService {
             String vendorPhone,
             String vendorCompany,
             String vendorAddress,
-            String paymentReference,
-            String adminNote,
             String createdByName,
             String updatedByName,
             Instant createdAt,
             Instant updatedAt,
+            Boolean paid,
             Instant paidAt,
             List<InvoiceDocumentView> documents) {
     }
 
     public record InvoiceDocumentView(
             long id,
-            InvoiceDocumentType type,
             String originalFilename,
             String contentType,
             long fileSize,
@@ -378,9 +311,6 @@ public class InvoiceService {
     }
 
     public record TicketOption(long id, String serviceName, String status, Instant createdAt) {
-    }
-
-    public record PaymentDetails(String upiId, String gpayPhone, Instant updatedAt) {
     }
 
     public record DownloadedDocument(Path path, String filename, String contentType, long size) {

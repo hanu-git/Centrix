@@ -1,0 +1,4 @@
+spring:
+  datasource:
+    username: postgres
+    password: replace-with-your-local-postgres-password

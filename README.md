@@ -1,2 +1,96 @@
 # Centrix
-Facilities Services
+
+Centrix provides corporate building and gated-community maintenance services. This project contains its React account portal and Java 21 / Spring Boot API backed by PostgreSQL.
+
+## Requirements
+
+- Node.js 20.19+ or 22.12+
+- Java 21
+- Maven 3.9+
+- PostgreSQL 16 or later
+
+## Install local PostgreSQL and configure the API
+
+1. Download and install PostgreSQL for Windows from [postgresql.org/download/windows](https://www.postgresql.org/download/windows/). Set and remember the `postgres` superuser password during setup. pgAdmin is included with the installer.
+2. In pgAdmin, connect to your local server and create a database named `goodspace` (right-click **Databases → Create → Database**). This existing database name is retained; changing the brand does not rename or migrate local data. Alternatively, use `psql`:
+
+   ```powershell
+   createdb -U postgres goodspace
+   ```
+
+3. Copy the local configuration template and put the PostgreSQL password you chose during installation in the local copy. The local file is ignored by Git and should not be committed:
+
+   ```powershell
+   Copy-Item server\src\main\resources\application-local.example.yml server\src\main\resources\application-local.yml
+   ```
+
+Edit `server\src\main\resources\application-local.yml` and replace `replace-with-your-local-postgres-password`. The app connects to `jdbc:postgresql://localhost:5432/goodspace` by default and creates the `users` table automatically.
+
+With the default `local` profile, the JWT signing key is generated lazily the first time a token is created or verified. It stays in memory for that run, so existing tokens become invalid when you restart the backend. For other profiles, set a stable `JWT_SECRET` environment variable of at least 32 bytes.
+
+Flyway applies database migrations at startup. Existing account types are converted to `R` (residential community) or `C` (corporate); accounts predating property details are prompted to complete them after login.
+
+## Employees and first administrator
+
+Employees can register using **Create account → Centrix employee**. Employee registrations remain pending and cannot access staff tools until an administrator approves them. Customers continue to register with their property type, name, and address.
+
+To bootstrap the first admin without a hard-coded password:
+
+1. Register `admin@centrix.com` through the customer signup form with a password you choose.
+2. In pgAdmin Query Tool, connected to the `goodspace` database, open and run [create-first-admin.sql](server/src/main/resources/db/manual/create-first-admin.sql).
+3. Sign in as `admin@centrix.com`. The account now has the `SUPER_ADMIN` role and can approve employee signups, assign roles, manage tickets, and see attendance.
+
+## Ticket and notification behavior
+
+Customers can open service-specific tickets from their service directory. Employees see only tickets assigned to them; staff notes are stored separately and only staff/admin APIs expose them. Employees clock in and out to record attendance periods. Admin dashboards show ticket counts and employee hours. Customer, employee, and admin ticket queues share the same behavior: completed tickets are collapsed by default, open/in-progress tickets are prioritized by service priority and age, and displayed age refreshes every minute. Electrical, HVAC/AC, plumbing, lifts, fire systems, and generators are high priority; network/security and water/pump services are medium priority.
+
+Internal assignments and vendor referrals create an email notification for the responsible Centrix employee in the local `notification_outbox` table. This development setup records the recipient and ticket details but does not send actual email; SMTP delivery must be configured before production use. External vendors are contact-only and do not receive Centrix login access. Vendor assignments require an approved internal employee and store vendor name and phone, with optional company and address. Migration V11 adds the optional vendor company and address fields.
+
+Ticket statuses are `OPEN`, `IN_PROGRESS`, `WAITING_FOR_USER_CONFIRMATION`, `COMPLETED`, `REJECTED`, and `CANCELED`. Flyway creates the ticket, staff-note, attendance, and notification-outbox tables automatically on startup.
+When a ticket is completed, the customer can confirm and rate it (1–5), or reopen the same ticket with feedback. Feedback decisions are timestamped in `ticket_customer_feedback`; the latest rating and confirmation time are also stored on the ticket. Migration V7 aligns the PostgreSQL rating column types with the Java model.
+Employees and admins must provide a customer-visible update when moving a ticket to `WAITING_FOR_USER_CONFIRMATION`. Customers can respond beside that update; the response and update appear in a shared, time-ordered conversation with author and status-at-entry audit fields. A customer response changes the ticket back to `IN_PROGRESS`, and the employee workspace refreshes ticket conversations every 15 seconds. These shared updates are separate from private staff notes. Migration V9 adds the conversation metadata and backfills existing customer-visible ticket updates. Migration V10 exposes the latest staff note as the response prompt for waiting tickets that otherwise have no customer-visible update.
+
+## Invoices and payment proof
+
+Admins and super admins can create customer invoices for out-of-contract services linked to that customer's service ticket, create vendor bills, review customer payment screenshots, and record vendor payments. Customers see only their own invoices, the configured Centrix UPI/GPay details, and can submit a payment reference with a screenshot or receipt for admin verification. Employee accounts do not have access to billing.
+
+Invoice files and payment proofs accept PDF, PNG, JPG, and WebP files up to 10 MB. Files are stored outside the web root under `server\uploads\invoices` by default, with generated storage names and authenticated download endpoints. Set `CENTRIX_INVOICE_STORAGE_DIR` to use persistent storage outside the server directory in deployments; back up this directory along with the database. Migration V12 creates the invoice, document, and payment-settings tables. The initial GPay recipient is `9603939169`; admins can change the UPI ID and GPay phone in the invoice section.
+
+4. Build and start the API from the server directory:
+
+   ```powershell
+   Set-Location C:\git\newapp\server
+   mvn clean install org.springframework.boot:spring-boot-maven-plugin:3.4.1:run
+   ```
+
+`mvn clean install` by itself builds and installs the project but does not start the web server; the fully qualified Spring Boot Maven plugin goal is included above to start it after the build.
+
+## Start the frontend
+
+In a second terminal:
+
+```powershell
+cd client
+npm.cmd install
+npm.cmd run dev
+```
+
+Open the local URL printed by Vite (normally `http://localhost:5173`). Vite proxies `/api` requests to the Java API on port 9090.
+
+## API
+
+- `POST /api/auth/signup` — `{ "name": "Sam", "email": "sam@example.com", "password": "at-least-8-characters", "accountType": "RESIDENTIAL_COMMUNITY", "propertyName": "Cedar Grove", "propertyAddress": "123 Main Street, Springfield" }`; use `CORPORATE` for a corporate building account. The database stores account type as `R` or `C`.
+- `POST /api/auth/employee-signup` — employee self-registration; new employees are pending admin approval.
+- `POST /api/auth/login` — `{ "email": "sam@example.com", "password": "at-least-8-characters" }`
+- `GET /api/users/me` — requires `Authorization: Bearer <token>`
+- `PUT /api/users/me/property-details` — save property type, name, and address for an existing account that has not completed its property details.
+- `POST/GET /api/tickets` and `GET /api/tickets/mine` — customer service requests and ticket history.
+- `GET/POST /api/tickets/{id}/conversation` — customer-visible ticket updates; replies to a pending update move the ticket to `IN_PROGRESS`.
+- `POST /api/tickets/{id}/completion` — customer confirmation with a 1–5 rating or reopen with feedback.
+- `/api/employee/**` — assigned tickets, shared customer conversations, private staff-only notes, and clock-in/clock-out attendance endpoints.
+- `/api/admin/**` — ticket counts and management, employee approvals and roles, assignment, attendance summaries, and notification outbox.
+- `POST /api/admin/tickets/{id}/external-assignee` — vendor `name`, `phoneNumber`, and `employeeId` are required; `company` and `address` are optional.
+
+User records include `created_at`, `updated_at`, and `last_login_at` audit timestamps. After login, Centrix shows the service directory for the account type. Residential community accounts see home and shared-community services; corporate accounts see building operations, floor care, janitorial staff, generator and business-critical facility services.
+
+Passwords are stored as BCrypt hashes. Email addresses are normalized to lowercase and uniquely indexed. For production, serve both apps over HTTPS, restrict CORS to the real frontend origin, and consider moving browser token storage from local storage to secure, HttpOnly cookies.

@@ -253,6 +253,7 @@ button { cursor: pointer; }
 .invoice-status { flex: 0 0 auto; padding: 6px 9px; border-radius: 20px; background: #fff4e3; color: #9a7134; font-size: 8px; font-weight: 700; text-align: center; }
 .invoice-status-paid { background: #eaf4eb; color: #4c7953; }
 .invoice-paid-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: #60755c; }
+.invoice-paid-row small { font-size: 9px; }
 .invoice-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 12px 0; color: #92978f; font-size: 9px; line-height: 1.5; }
 .invoice-summary strong { color: #425a47; font-size: 15px; }
 .invoice-documents { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 13px; margin: 11px 0; padding-top: 9px; border-top: 1px solid #edf0e9; }

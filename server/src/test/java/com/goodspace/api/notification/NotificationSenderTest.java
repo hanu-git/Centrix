@@ -60,6 +60,7 @@ class NotificationSenderTest {
         registry.add("spring.datasource.username", () -> "postgres");
         registry.add("spring.datasource.password", () -> "postgres");
         registry.add("app.jwt.secret", () -> "test-only-signing-key-of-at-least-32-bytes");
+        registry.add("app.cors.allowed-origins", () -> "https://app.centrix.test");
         registry.add("centrix.mail.host", () -> "127.0.0.1");
         registry.add("centrix.mail.port", () -> smtpPort);
         registry.add("centrix.mail.username", () -> LOGIN);

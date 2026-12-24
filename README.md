@@ -36,9 +36,9 @@ Employees can register using **Create account → Centrix employee**. Employee r
 
 To bootstrap the first admin without a hard-coded password:
 
-1. Register `admin@centrix.com` through the customer signup form with a password you choose.
-2. In pgAdmin Query Tool, connected to the `goodspace` database, open and run [create-first-admin.sql](server/src/main/resources/db/manual/create-first-admin.sql).
-3. Sign in as `admin@centrix.com`. The account now has the `SUPER_ADMIN` role and can approve employee signups, assign roles, manage tickets, and see attendance.
+1. Register through the customer signup form with an email address you control and a password you choose. Notifications for this account go to that address.
+2. In pgAdmin Query Tool, connected to the `goodspace` database, open [create-first-admin.sql](server/src/main/resources/db/manual/create-first-admin.sql), put that email address between the quotes after `admin_email TEXT :=`, and run it. Don't commit the edited file.
+3. Sign in with that address. The account now has the `SUPER_ADMIN` role and can approve employee signups, assign roles, manage tickets, and see attendance.
 
 ## Ticket and notification behavior
 

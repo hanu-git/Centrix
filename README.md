@@ -65,6 +65,8 @@ Email is off by default. To turn it on, set these environment variables for the 
 | `CENTRIX_MAIL_MAX_AGE` | No, default `24h` | Notifications older than this that were never attempted are marked `EXPIRED` instead of sent, so turning email on does not send the old backlog |
 | `CENTRIX_MAIL_POLL_INTERVAL` | No, default `30s` | How often the outbox is checked |
 
+The suggested provider is [Resend](https://resend.com/docs/send-with-smtp), which was free for up to 3,000 emails a month and 100 a day in December 2026 ([pricing](https://resend.com/pricing)). Verify your domain there, create an API key, and set `CENTRIX_MAIL_HOST=smtp.resend.com`, `CENTRIX_MAIL_USERNAME=resend`, and `CENTRIX_MAIL_PASSWORD` to the API key. The default port and security already fit. To switch provider, change these variables.
+
 The startup log says whether email is on, or which variables are missing. Failed sends are retried after 1 minute, 5 minutes, 30 minutes, and then every 2 hours, up to the limit. Each row records its status (`PENDING`, `SENDING`, `SENT`, `FAILED`, or `EXPIRED`), attempts, sent time, and last error, which admins can see in the notification outbox. `SENT` means the mail server accepted the message, not that it reached the inbox. If the API stops in the middle of a send, that email can be sent twice. Migration V13 adds the delivery columns.
 
 ## Invoices and payment proof

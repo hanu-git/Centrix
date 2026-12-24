@@ -90,19 +90,21 @@ npm.cmd test
 
 Signing in stores the login token in an `HttpOnly`, `SameSite=Strict` cookie that lasts 12 hours. Page scripts cannot read it, and it is not returned in the response body. Every write request (`POST`, `PUT`, `PATCH`), including login and signup, must also send a CSRF token; the frontend does this automatically. Signing out clears the cookie in that browser. It does not revoke a token that was already copied elsewhere, which stays valid until it expires.
 
-Set these on the API in production:
+Production uses `https://app.centrixfacilities.com` for the website and `https://api.centrixfacilities.com` for the API. Both are settings, not fixed in the code.
+
+Set these on the API:
 
 | Variable | Value |
 | --- | --- |
 | `SPRING_PROFILES_ACTIVE` | `production`. Without it the API runs with the `local` profile: cookies are not HTTPS-only and logins end at each restart. |
-| `CENTRIX_ALLOWED_ORIGINS` | The exact address of the frontend, such as `https://app.example.com`. Separate several with commas; wildcards are not supported. Required outside the `local` profile, where it defaults to `http://localhost:5173`. |
+| `CENTRIX_ALLOWED_ORIGINS` | `https://app.centrixfacilities.com`, the exact address of the frontend. Separate several with commas; wildcards are not supported. Required outside the `local` profile, where it defaults to `http://localhost:5173`. |
 | `JWT_SECRET` | A random secret of at least 32 bytes. Required outside the `local` profile. |
 
 Outside the `local` profile, cookies are sent only over HTTPS, so serve both apps over HTTPS.
 
 The frontend and the API must share a site, or browsers will not send the login cookie. Two ways work:
 
-- **Subdomains of one domain**, such as `app.example.com` and `api.example.com`. Build the frontend with `VITE_API_URL=https://api.example.com`.
+- **Subdomains of one domain**, as in production. Build the frontend with `VITE_API_URL=https://api.centrixfacilities.com`.
 - **One address**, where the frontend host forwards `/api/*` to the API. Leave `VITE_API_URL` unset. `CENTRIX_ALLOWED_ORIGINS` is still required.
 
 Two separate `*.onrender.com` addresses do not share a site, so login fails there unless the frontend forwards `/api/*`.

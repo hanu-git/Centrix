@@ -3,6 +3,8 @@ import { AccountPanel, isDeletionLink, PrivacyPolicyLink } from "./AccountPanel.
 import { downloadInvoiceDocument, request, uploadRequest } from "./api.js";
 import { useDialogDismiss } from "./mobile.js";
 
+const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL ?? "";
+
 const ACCOUNT_TYPES = {
   RESIDENTIAL_COMMUNITY: "Residential community",
   CORPORATE: "Corporate building",
@@ -59,6 +61,12 @@ function Brand() {
       </span>
       <span>Centrix</span>
     </a>
+  );
+}
+
+function Footer() {
+  return (
+    <p className="copyright">© 2026 Centrix <span>·</span> Building care you can count on{SUPPORT_EMAIL && <> <span>·</span> Support: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></>}</p>
   );
 }
 
@@ -1589,9 +1597,9 @@ function AdminDashboard() {
       </section>
       <AdminBilling />
       <section className="ticket-section">
-        <div className="service-heading"><div><span className="service-kicker">ASSIGNMENT ALERTS</span><h2>Notification outbox</h2><p>Assignment email alerts are recorded locally until SMTP delivery is configured.</p></div></div>
+        <div className="service-heading"><div><span className="service-kicker">EMAIL ALERTS</span><h2>Notification outbox</h2><p>Ticket emails and their delivery status. They stay pending while email is not configured.</p></div></div>
         {notifications.slice(0, 10).map((notification) => <article className="employee-row notification-row" key={notification.id}>
-          <div><strong>{notification.subject}</strong><small>Ticket #{notification.ticketId} → {notification.recipientEmail}</small><small>{notification.deliveryStatus} · {formatDate(notification.createdAt)}</small></div>
+          <div><strong>{notification.subject}</strong><small>Ticket #{notification.ticketId} → {notification.recipientEmail}</small><small>{notification.deliveryStatus} · {formatDate(notification.createdAt)}</small>{notification.lastError && <small>Attempts: {notification.attemptCount}. {notification.lastError}</small>}</div>
         </article>)}
       </section>
     </section>
@@ -1742,7 +1750,7 @@ export default function App() {
             <AccountTypeSetup onSave={savePropertyDetails} />
           )}
           <AccountPanel user={user} onDeleted={showSignedOut} />
-          <p className="copyright">© 2026 Centrix <span>·</span> Building care you can count on</p>
+          <Footer />
         </div>
       ) : (
         <>
@@ -1769,7 +1777,7 @@ export default function App() {
             <div className="form-column">
               <AuthForm onAuthenticated={signIn} />
               <PrivacyPolicyLink />
-              <p className="copyright">© 2026 Centrix <span>·</span> Building care you can count on</p>
+              <Footer />
             </div>
           </div>
         </>

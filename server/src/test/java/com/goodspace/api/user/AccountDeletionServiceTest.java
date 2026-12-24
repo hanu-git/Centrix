@@ -91,6 +91,7 @@ class AccountDeletionServiceTest {
         service.delete(EMAIL, PASSWORD);
 
         assertThat(open.getClockOutAt()).isNotNull();
+        verify(notifications).deleteContaining("Sam from Centrix is now looking after your request.");
         assertThat(user.getRole()).isEqualTo(UserRole.CUSTOMER);
     }
 }

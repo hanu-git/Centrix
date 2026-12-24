@@ -6,6 +6,7 @@ import com.goodspace.api.notification.NotificationOutboxRepository;
 import com.goodspace.api.ticket.CustomerTicketFeedbackRepository;
 import com.goodspace.api.ticket.ServiceTicketRepository;
 import com.goodspace.api.ticket.TicketNoteRepository;
+import com.goodspace.api.ticket.TicketNotifications;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -64,6 +65,9 @@ public class AccountDeletionService {
         notes.deleteForRequester(userId);
         feedback.eraseTextBy(userId);
         notifications.deleteForUser(userId, email);
+        if (user.getRole() != UserRole.CUSTOMER) {
+            notifications.deleteContaining(TicketNotifications.introduction(user.getName()));
+        }
         tickets.eraseRequester(userId);
         tickets.unassignUnfinished(userId);
         paymentProofs.erase(userId);

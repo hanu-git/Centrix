@@ -15,6 +15,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 @Entity
 @Table(name = "users")
 public class User {
+    private static final String DELETED_DOMAIN = "@deleted.invalid";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -164,7 +166,7 @@ public class User {
      */
     public void erasePersonalDetails(String unusablePasswordHash) {
         name = "Deleted account";
-        email = "deleted-" + id + "@deleted.invalid";
+        email = "deleted-" + id + DELETED_DOMAIN;
         passwordHash = unusablePasswordHash;
         accountType = null;
         propertyName = null;
@@ -173,6 +175,10 @@ public class User {
         lastLoginAt = null;
         role = UserRole.CUSTOMER;
         accountStatus = AccountStatus.REJECTED;
+    }
+
+    public boolean isDeleted() {
+        return email.endsWith(DELETED_DOMAIN);
     }
 
     public void setRole(UserRole role) {

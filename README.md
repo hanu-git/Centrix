@@ -103,13 +103,13 @@ npx.cmd cap open android
 
 On a Mac, finish with `npx cap open ios` instead. Run `build:app` again after every change to the frontend. To test with an API on your own computer, set `VITE_API_URL` to `http://10.0.2.2:9090` for the Android emulator. Release builds accept only HTTPS.
 
-The apps send API requests through the phone's own HTTP client, not the web view. The login cookies then work without changing the cookie or allowed-origin settings, and page scripts cannot read them. The apps do not support file upload or download.
+The apps send API requests through the phone's own HTTP client, not the web view. The login cookies then work without changing the cookie or allowed-origin settings, and page scripts cannot read them. Admins can attach a file to an invoice from the apps, and a downloaded invoice opens in the phone's share sheet.
 
 The app ID is `com.centrixfacilities.app`. It cannot change after the first store release. Raise `versionCode` and `versionName` in `client/android/app/build.gradle`, and the version and build number in Xcode, for every release.
 
 ### Account deletion
 
-Everyone can delete their own account under **Your account** at the bottom of the page. `<website>/#delete-account` leads straight there, and is the link to give Google Play. Deletion erases the person's name, email, phone and property, and for customers also the text, messages and notification emails on their tickets. An anonymous record of each ticket stays: service, dates, status, rating and who was assigned. Unfinished customer tickets are canceled. An employee's unfinished tickets become unassigned, and their hours and notes stay without a name. The last super admin cannot delete their account. Payment references and payment screenshots the customer sent are erased too. The invoices themselves stay as business records.
+Everyone can delete their own account under **Your account** at the bottom of the page. `<website>/#delete-account` leads straight there, and is the link to give Google Play. Deletion erases the person's name, email, phone and property, and for customers also the text, messages and notification emails on their tickets. An anonymous record of each ticket stays: service, dates, status, rating and who was assigned. Unfinished customer tickets are canceled. An employee's unfinished tickets become unassigned, and their hours and notes stay without a name. The last super admin cannot delete their account. Payment references, payment screenshots and admin payment notes are erased too. Invoices, including their description and attached invoice file, stay as business records and may still name the customer.
 
 ## Login security and production settings
 

@@ -43,6 +43,8 @@
       </array>
     </dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Centrix uses the camera only when you take a photo of an invoice to attach.</string>
 	<key>UIUserInterfaceStyle</key>
 	<string>Light</string>
 	<key>UILaunchStoryboardName</key>

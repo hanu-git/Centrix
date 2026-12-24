@@ -1,4 +1,5 @@
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
+import { openFile, toNativeFormData } from "./nativeFiles.js";
 
 const API_URL = import.meta.env?.VITE_API_URL ?? "";
 const SAFE_METHODS = new Set(["GET", "HEAD"]);
@@ -10,18 +11,26 @@ let csrfTokenPromise = null;
  * Sends a request from the phone apps outside the web view. Their pages are not on the API's site, so the web view
  * would withhold the SameSite cookies. The device's own HTTP client keeps and sends them, out of reach of scripts.
  */
-async function nativeFetch(url, { method = "GET", headers = {}, body } = {}) {
-  if (body !== undefined && typeof body !== "string") {
-    throw new Error("Files can't be uploaded from the app yet. Please use the Centrix website.");
-  }
-  let result;
+async function nativeRequest(url, { method = "GET", headers = {}, body, responseType } = {}) {
+  const upload = body instanceof FormData ? await toNativeFormData(body) : null;
   try {
-    result = await CapacitorHttp.request({
-      url, method, headers, data: body, connectTimeout: 15000, readTimeout: 30000,
+    return await CapacitorHttp.request({
+      url,
+      method,
+      headers: { ...headers, ...upload?.headers },
+      data: upload ? upload.data : body,
+      ...(upload ? { dataType: "formData" } : {}),
+      ...(responseType ? { responseType } : {}),
+      connectTimeout: 15000,
+      readTimeout: upload || responseType ? 120000 : 30000,
     });
   } catch {
     throw new Error("Centrix could not be reached. Check your connection and try again.");
   }
+}
+
+async function nativeFetch(url, options) {
+  const result = await nativeRequest(url, options);
   // JSON arrives already parsed. The response headers are dropped because they can include the login cookie.
   const text = typeof result.data === "string" ? result.data : JSON.stringify(result.data);
   return new Response(result.status === 204 ? null : text, { status: result.status });
@@ -88,7 +97,19 @@ export async function uploadRequest(path, formData, method = "POST") {
   return readJson(response, "The file could not be uploaded. Please try again.");
 }
 
+async function downloadToPhone(path, filename) {
+  const result = await nativeRequest(`${API_URL}${path}`, { responseType: "blob" });
+  if (result.status !== 200) {
+    throw new Error(result.data?.message ?? "The document could not be downloaded.");
+  }
+  await openFile(filename, result.data);
+}
+
 export async function downloadInvoiceDocument(path, filename) {
+  if (Capacitor.isNativePlatform()) {
+    await downloadToPhone(path, filename);
+    return;
+  }
   const response = await send(path);
   if (!response.ok) {
     await readJson(response, "The document could not be downloaded.");

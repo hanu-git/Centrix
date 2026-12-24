@@ -13,7 +13,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Erases the payment references and payment screenshots a customer sent. The invoices themselves stay as business
+ * Erases a customer's payment references, payment screenshots and the notes admins made when reviewing them. The invoices themselves stay as business
  * records. This uses plain SQL so that it does not depend on the billing screens.
  */
 @Component
@@ -37,7 +37,7 @@ class PaymentProofEraser {
                   AND invoice.customer_id = ?
                   AND document.document_type = 'CUSTOMER_PAYMENT_PROOF'
                 RETURNING document.storage_key""", String.class, customerId);
-        jdbc.update("UPDATE invoices SET payment_reference = NULL WHERE customer_id = ?", customerId);
+        jdbc.update("UPDATE invoices SET payment_reference = NULL, admin_note = NULL WHERE customer_id = ?", customerId);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {

@@ -44,11 +44,28 @@ To bootstrap the first admin without a hard-coded password:
 
 Customers can open service-specific tickets from their service directory. Employees see only tickets assigned to them; staff notes are stored separately and only staff/admin APIs expose them. Employees clock in and out to record attendance periods. Admin dashboards show ticket counts and employee hours. Customer, employee, and admin ticket queues share the same behavior: completed tickets are collapsed by default, open/in-progress tickets are prioritized by service priority and age, and displayed age refreshes every minute. Electrical, HVAC/AC, plumbing, lifts, fire systems, and generators are high priority; network/security and water/pump services are medium priority.
 
-Internal assignments and vendor referrals create an email notification for the responsible Centrix employee in the local `notification_outbox` table. This development setup records the recipient and ticket details but does not send actual email; SMTP delivery must be configured before production use. External vendors are contact-only and do not receive Centrix login access. Vendor assignments require an approved internal employee and store vendor name and phone, with optional company and address. Migration V11 adds the optional vendor company and address fields.
+Internal assignments and vendor referrals create an email notification for the responsible Centrix employee in the local `notification_outbox` table. A background sender emails these rows once SMTP is configured (see [Assignment emails](#assignment-emails)); until then they stay `PENDING` and nothing is sent. External vendors are contact-only and do not receive Centrix login access. Vendor assignments require an approved internal employee and store vendor name and phone, with optional company and address. Migration V11 adds the optional vendor company and address fields.
 
 Ticket statuses are `OPEN`, `IN_PROGRESS`, `WAITING_FOR_USER_CONFIRMATION`, `COMPLETED`, `REJECTED`, and `CANCELED`. Flyway creates the ticket, staff-note, attendance, and notification-outbox tables automatically on startup.
 When a ticket is completed, the customer can confirm and rate it (1–5), or reopen the same ticket with feedback. Feedback decisions are timestamped in `ticket_customer_feedback`; the latest rating and confirmation time are also stored on the ticket. Migration V7 aligns the PostgreSQL rating column types with the Java model.
 Employees and admins must provide a customer-visible update when moving a ticket to `WAITING_FOR_USER_CONFIRMATION`. Customers can respond beside that update; the response and update appear in a shared, time-ordered conversation with author and status-at-entry audit fields. A customer response changes the ticket back to `IN_PROGRESS`, and the employee workspace refreshes ticket conversations every 15 seconds. These shared updates are separate from private staff notes. Migration V9 adds the conversation metadata and backfills existing customer-visible ticket updates. Migration V10 exposes the latest staff note as the response prompt for waiting tickets that otherwise have no customer-visible update.
+
+## Assignment emails
+
+Email is off by default. To turn it on, set these environment variables for the API process and restart it. Any SMTP provider works. Never put the credentials in a committed file.
+
+| Variable | Required | Meaning |
+| --- | --- | --- |
+| `CENTRIX_MAIL_HOST` | Yes | SMTP server name |
+| `CENTRIX_MAIL_FROM` | Yes | Sender address, on a domain verified with the provider |
+| `CENTRIX_MAIL_USERNAME`, `CENTRIX_MAIL_PASSWORD` | If the server needs a login | SMTP credentials; set both or neither |
+| `CENTRIX_MAIL_PORT` | No, default `587` | SMTP port |
+| `CENTRIX_MAIL_SECURITY` | No, default `STARTTLS` | `STARTTLS`, `SSL` (usually port 465), or `NONE` (local testing only) |
+| `CENTRIX_MAIL_MAX_ATTEMPTS` | No, default `5` | Attempts before a notification is marked `FAILED` |
+| `CENTRIX_MAIL_MAX_AGE` | No, default `24h` | Notifications older than this that were never attempted are marked `EXPIRED` instead of sent, so turning email on does not send the old backlog |
+| `CENTRIX_MAIL_POLL_INTERVAL` | No, default `30s` | How often the outbox is checked |
+
+The startup log says whether email is on, or which variables are missing. Failed sends are retried after 1 minute, 5 minutes, 30 minutes, and then every 2 hours, up to the limit. Each row records its status (`PENDING`, `SENDING`, `SENT`, `FAILED`, or `EXPIRED`), attempts, sent time, and last error, which admins can see in the notification outbox. `SENT` means the mail server accepted the message, not that it reached the inbox. If the API stops in the middle of a send, that email can be sent twice. Migration V13 adds the delivery columns.
 
 ## Invoices and payment proof
 

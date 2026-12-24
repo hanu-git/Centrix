@@ -1641,9 +1641,9 @@ function AdminDashboard({ user }) {
       </section>
       <AdminBilling user={user} />
       <section className="ticket-section">
-        <div className="service-heading"><div><span className="service-kicker">ASSIGNMENT ALERTS</span><h2>Notification outbox</h2><p>Assignment email alerts are recorded locally until SMTP delivery is configured.</p></div></div>
+        <div className="service-heading"><div><span className="service-kicker">ASSIGNMENT ALERTS</span><h2>Notification outbox</h2><p>Assignment email alerts and their delivery status. Alerts stay pending while email is not configured.</p></div></div>
         {notifications.slice(0, 10).map((notification) => <article className="employee-row notification-row" key={notification.id}>
-          <div><strong>{notification.subject}</strong><small>Ticket #{notification.ticketId} → {notification.recipientEmail}</small><small>{notification.deliveryStatus} · {formatDate(notification.createdAt)}</small></div>
+          <div><strong>{notification.subject}</strong><small>Ticket #{notification.ticketId} → {notification.recipientEmail}</small><small>{notification.deliveryStatus} · {formatDate(notification.createdAt)}</small>{notification.lastError && <small>Attempts: {notification.attemptCount}. {notification.lastError}</small>}</div>
         </article>)}
       </section>
     </section>

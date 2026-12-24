@@ -177,6 +177,16 @@ The frontend and the API must share a site, or browsers will not send the login 
 
 Two separate `*.onrender.com` addresses do not share a site, so login fails there unless the frontend forwards `/api/*`.
 
+## Run the API as a container
+
+`server/Dockerfile` builds the API with Maven and Java 21. On Render, create a Docker web service with root directory `server`. To build it locally:
+
+```powershell
+docker build -t centrix-api server
+```
+
+The container uses the `production` profile, so set `DATABASE_URL` (in `jdbc:postgresql://` form), `DATABASE_USERNAME`, `DATABASE_PASSWORD`, and the settings under [Login security and production settings](#login-security-and-production-settings). To keep invoice files across deploys, attach a persistent disk and set `CENTRIX_INVOICE_STORAGE_DIR` to a folder on it, such as `/var/data/invoices`. The API listens on port 9090; set `PORT=9090` on Render.
+
 ## API
 
 Write requests need the CSRF token in an `X-XSRF-TOKEN` header along with the API's cookies. All endpoints except `/api/auth/**` need the session cookie; `Authorization: Bearer` headers are not accepted.

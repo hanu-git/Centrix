@@ -3,6 +3,7 @@ package com.goodspace.api.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -57,7 +58,7 @@ class SignInTest extends ApiIntegrationTest {
                 .andExpect(status().isUnauthorized()).andReturn();
 
         assertThat(body(wrongPassword)).isEqualTo(body(unknownEmail));
-        assertThat(body(wrongPassword).has("token")).isFalse();
+        assertThat(wrongPassword.getResponse().getCookie(SESSION_COOKIE)).isNull();
     }
 
     @Test
@@ -72,7 +73,7 @@ class SignInTest extends ApiIntegrationTest {
 
         attemptSignIn(rejected.getEmail(), PASSWORD)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.token").doesNotExist());
+                .andExpect(cookie().doesNotExist(SESSION_COOKIE));
     }
 
     @Test

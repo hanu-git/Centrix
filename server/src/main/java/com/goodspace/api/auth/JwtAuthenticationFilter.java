@@ -16,19 +16,21 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserRepository users;
+    private final SessionCookie sessionCookie;
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserRepository users) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository users, SessionCookie sessionCookie) {
         this.jwtService = jwtService;
         this.users = users;
+        this.sessionCookie = sessionCookie;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        String authorization = request.getHeader("Authorization");
-        if (authorization != null && authorization.startsWith("Bearer ")) {
+        String token = sessionCookie.read(request).orElse(null);
+        if (token != null) {
             try {
-                String email = jwtService.parseToken(authorization.substring(7)).getSubject();
+                String email = jwtService.parseToken(token).getSubject();
                 var user = users.findByEmail(email).orElse(null);
                 if (user == null || user.getAccountStatus() == AccountStatus.REJECTED) {
                     SecurityContextHolder.clearContext();

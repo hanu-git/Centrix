@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
+import { downloadInvoiceDocument, request, uploadRequest } from "./api.js";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "";
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL ?? "";
 
 const ACCOUNT_TYPES = {
@@ -44,54 +44,6 @@ const SERVICE_CATALOG = {
     { icon: "↟", name: "Grounds & landscaping", description: "Exterior grounds, gardens, and building perimeter maintenance." },
   ],
 };
-
-async function request(path, options = {}) {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
-      ...options.headers,
-    },
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(payload.message ?? "Something went wrong. Please try again.");
-  }
-  return payload;
-}
-
-async function uploadRequest(path, token, formData, method = "POST") {
-  const response = await fetch(`${API_URL}${path}`, {
-    method,
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: formData,
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(payload.message ?? "The file could not be uploaded. Please try again.");
-  }
-  return payload;
-}
-
-async function downloadInvoiceDocument(path, token, filename) {
-  const response = await fetch(`${API_URL}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!response.ok) {
-    const payload = await response.json().catch(() => ({}));
-    throw new Error(payload.message ?? "The document could not be downloaded.");
-  }
-  const url = URL.createObjectURL(await response.blob());
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function formatCurrency(value, currency = "INR") {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(Number(value));
@@ -177,7 +129,7 @@ function AuthForm({ onAuthenticated }) {
           password,
         },
       });
-      onAuthenticated(result);
+      await onAuthenticated(result);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -455,7 +407,6 @@ function TicketRequestForm({ service, user, onClose, onCreated }) {
     try {
       const ticket = await request("/api/tickets", {
         method: "POST",
-        token: user.token,
         body: { serviceName: service.name, requestDetails: details.trim(), requesterPhone: phone.trim() },
       });
       onCreated(ticket);
@@ -645,7 +596,7 @@ function VendorDetails({ ticket }) {
   );
 }
 
-function CustomerInvoices({ user }) {
+function CustomerInvoices() {
   const [invoices, setInvoices] = useState([]);
   const [paymentDetails, setPaymentDetails] = useState(null);
   const [error, setError] = useState("");
@@ -654,8 +605,8 @@ function CustomerInvoices({ user }) {
 
   async function refresh() {
     const [invoiceData, paymentData] = await Promise.all([
-      request("/api/customer/invoices", { token: user.token }),
-      request("/api/customer/invoices/payment-details", { token: user.token }),
+      request("/api/customer/invoices"),
+      request("/api/customer/invoices/payment-details"),
     ]);
     setInvoices(invoiceData);
     setPaymentDetails(paymentData);
@@ -664,8 +615,8 @@ function CustomerInvoices({ user }) {
   useEffect(() => {
     let active = true;
     Promise.all([
-      request("/api/customer/invoices", { token: user.token }),
-      request("/api/customer/invoices/payment-details", { token: user.token }),
+      request("/api/customer/invoices"),
+      request("/api/customer/invoices/payment-details"),
     ]).then(([invoiceData, paymentData]) => {
       if (active) {
         setInvoices(invoiceData);
@@ -677,7 +628,7 @@ function CustomerInvoices({ user }) {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [user.token]);
+  }, []);
 
   async function submitPaymentProof(invoiceId, event) {
     event.preventDefault();
@@ -693,7 +644,7 @@ function CustomerInvoices({ user }) {
     setError("");
     setSuccess("");
     try {
-      await uploadRequest(`/api/customer/invoices/${invoiceId}/payment-proof`, user.token, formData);
+      await uploadRequest(`/api/customer/invoices/${invoiceId}/payment-proof`, formData);
       form.reset();
       await refresh();
       setSuccess("Payment proof submitted. Centrix will review it and update the invoice.");
@@ -706,7 +657,6 @@ function CustomerInvoices({ user }) {
     try {
       await downloadInvoiceDocument(
         `/api/customer/invoices/${invoice.id}/documents/${documentItem.id}`,
-        user.token,
         documentItem.originalFilename,
       );
     } catch (downloadError) {
@@ -788,14 +738,14 @@ function CustomerDashboard({ user, tickets, onTicketCreated, onTicketStatusChang
     let active = true;
     Promise.all(tickets.map(async (ticket) => [
       ticket.id,
-      await request(`/api/tickets/${ticket.id}/conversation`, { token: user.token }),
+      await request(`/api/tickets/${ticket.id}/conversation`),
     ])).then((entries) => {
       if (active) setConversations(Object.fromEntries(entries));
     }).catch((loadError) => {
       if (active) setTicketError(loadError.message);
     });
     return () => { active = false; };
-  }, [tickets, user.token]);
+  }, [tickets]);
 
   return (
     <>
@@ -900,7 +850,7 @@ function CustomerDashboard({ user, tickets, onTicketCreated, onTicketStatusChang
         />
       </section>
       </div>
-      <CustomerInvoices user={user} />
+      <CustomerInvoices />
       {selectedService && (
         <TicketRequestForm
           service={selectedService}
@@ -926,30 +876,30 @@ function EmployeeDashboard({ user }) {
 
   async function refresh() {
     const [ticketData, attendanceData] = await Promise.all([
-      request("/api/employee/tickets", { token: user.token }),
-      request("/api/employee/attendance/mine", { token: user.token }),
+      request("/api/employee/tickets"),
+      request("/api/employee/attendance/mine"),
     ]);
     setTickets(ticketData);
     setAttendance(attendanceData);
     const conversationEntries = await Promise.all(ticketData.map(async (ticket) => [
       ticket.id,
-      await request(`/api/employee/tickets/${ticket.id}/conversation`, { token: user.token }),
+      await request(`/api/employee/tickets/${ticket.id}/conversation`),
     ]));
     setConversations(Object.fromEntries(conversationEntries));
   }
 
   useEffect(() => {
     refresh().catch((loadError) => setError(loadError.message));
-  }, [user.token]);
+  }, []);
 
   useEffect(() => {
     if (!tickets.length) return undefined;
     let active = true;
     const refreshConversations = async () => {
-      const latestTickets = await request("/api/employee/tickets", { token: user.token });
+      const latestTickets = await request("/api/employee/tickets");
       const entries = await Promise.all(latestTickets.map(async (ticket) => [
         ticket.id,
-        await request(`/api/employee/tickets/${ticket.id}/conversation`, { token: user.token }),
+        await request(`/api/employee/tickets/${ticket.id}/conversation`),
       ]));
       if (active) {
         const ticketsChanged = latestTickets.length !== tickets.length
@@ -967,14 +917,14 @@ function EmployeeDashboard({ user }) {
       active = false;
       window.clearInterval(intervalId);
     };
-  }, [tickets, user.token]);
+  }, [tickets]);
 
   async function clock(action) {
     setBusy(true);
     setError("");
     try {
-      await request(`/api/employee/attendance/${action}`, { method: "POST", token: user.token });
-      setAttendance(await request("/api/employee/attendance/mine", { token: user.token }));
+      await request(`/api/employee/attendance/${action}`, { method: "POST" });
+      setAttendance(await request("/api/employee/attendance/mine"));
     } catch (actionError) {
       setError(actionError.message);
     } finally {
@@ -986,11 +936,10 @@ function EmployeeDashboard({ user }) {
     try {
       const updated = await request(`/api/employee/tickets/${ticketId}/status`, {
         method: "PATCH",
-        token: user.token,
         body: { status, ...(customerMessage ? { customerMessage } : {}) },
       });
       setTickets((current) => current.map((ticket) => ticket.id === ticketId ? updated : ticket));
-      const conversation = await request(`/api/employee/tickets/${ticketId}/conversation`, { token: user.token });
+      const conversation = await request(`/api/employee/tickets/${ticketId}/conversation`);
       setConversations((current) => ({
         ...current,
         [ticketId]: conversation,
@@ -1008,7 +957,7 @@ function EmployeeDashboard({ user }) {
     }
     setExpandedTicket(ticketId);
     try {
-      const ticketNotes = await request(`/api/employee/tickets/${ticketId}/notes`, { token: user.token });
+      const ticketNotes = await request(`/api/employee/tickets/${ticketId}/notes`);
       setNotes((current) => ({ ...current, [ticketId]: ticketNotes }));
     } catch (actionError) {
       setError(actionError.message);
@@ -1021,7 +970,7 @@ function EmployeeDashboard({ user }) {
     if (!note) return;
     try {
       const saved = await request(`/api/employee/tickets/${ticketId}/notes`, {
-        method: "POST", token: user.token, body: { note },
+        method: "POST", body: { note },
       });
       setNotes((current) => ({ ...current, [ticketId]: [...(current[ticketId] ?? []), saved] }));
       setDraftNotes((current) => ({ ...current, [ticketId]: "" }));
@@ -1095,7 +1044,7 @@ function EmployeeDashboard({ user }) {
   );
 }
 
-function AdminBilling({ user }) {
+function AdminBilling() {
   const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [ticketOptions, setTicketOptions] = useState([]);
@@ -1120,9 +1069,9 @@ function AdminBilling({ user }) {
 
   async function refresh() {
     const [invoiceData, customerData, paymentData] = await Promise.all([
-      request("/api/admin/invoices", { token: user.token }),
-      request("/api/admin/invoices/customers", { token: user.token }),
-      request("/api/admin/invoices/payment-details", { token: user.token }),
+      request("/api/admin/invoices"),
+      request("/api/admin/invoices/customers"),
+      request("/api/admin/invoices/payment-details"),
     ]);
     setInvoices(invoiceData);
     setCustomers(customerData);
@@ -1132,9 +1081,9 @@ function AdminBilling({ user }) {
   useEffect(() => {
     let active = true;
     Promise.all([
-      request("/api/admin/invoices", { token: user.token }),
-      request("/api/admin/invoices/customers", { token: user.token }),
-      request("/api/admin/invoices/payment-details", { token: user.token }),
+      request("/api/admin/invoices"),
+      request("/api/admin/invoices/customers"),
+      request("/api/admin/invoices/payment-details"),
     ]).then(([invoiceData, customerData, paymentData]) => {
       if (active) {
         setInvoices(invoiceData);
@@ -1147,7 +1096,7 @@ function AdminBilling({ user }) {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [user.token]);
+  }, []);
 
   useEffect(() => {
     if (!invoiceForm.customerId) {
@@ -1158,7 +1107,7 @@ function AdminBilling({ user }) {
     let active = true;
     setTicketOptions([]);
     setTicketLoading(true);
-    request(`/api/admin/invoices/customers/${invoiceForm.customerId}/tickets`, { token: user.token })
+    request(`/api/admin/invoices/customers/${invoiceForm.customerId}/tickets`)
       .then((ticketsForCustomer) => {
         if (active) setTicketOptions(ticketsForCustomer);
       })
@@ -1169,7 +1118,7 @@ function AdminBilling({ user }) {
         if (active) setTicketLoading(false);
       });
     return () => { active = false; };
-  }, [user.token, invoiceForm.customerId]);
+  }, [invoiceForm.customerId]);
 
   function updateForm(field, value) {
     setInvoiceForm((current) => ({ ...current, [field]: value }));
@@ -1197,7 +1146,7 @@ function AdminBilling({ user }) {
     setError("");
     setSuccess("");
     try {
-      await uploadRequest("/api/admin/invoices", user.token, formData);
+      await uploadRequest("/api/admin/invoices", formData);
       form.reset();
       setInvoiceForm({
         type: invoiceForm.type,
@@ -1225,7 +1174,6 @@ function AdminBilling({ user }) {
     try {
       const saved = await request("/api/admin/invoices/payment-details", {
         method: "PUT",
-        token: user.token,
         body: { upiId: paymentDetails.upiId, gpayPhone: paymentDetails.gpayPhone },
       });
       setPaymentDetails(saved);
@@ -1241,7 +1189,6 @@ function AdminBilling({ user }) {
     try {
       await request(`/api/admin/invoices/${invoice.id}/review-payment`, {
         method: "POST",
-        token: user.token,
         body: { approved, note: reviewNotes[invoice.id]?.trim() || null },
       });
       await refresh();
@@ -1260,7 +1207,7 @@ function AdminBilling({ user }) {
     setError("");
     setSuccess("");
     try {
-      await uploadRequest(`/api/admin/invoices/${invoiceId}/mark-paid`, user.token, formData);
+      await uploadRequest(`/api/admin/invoices/${invoiceId}/mark-paid`, formData);
       form.reset();
       await refresh();
       setSuccess("Vendor invoice marked as paid.");
@@ -1273,7 +1220,6 @@ function AdminBilling({ user }) {
     try {
       await downloadInvoiceDocument(
         `/api/admin/invoices/${invoice.id}/documents/${documentItem.id}`,
-        user.token,
         documentItem.originalFilename,
       );
     } catch (downloadError) {
@@ -1415,7 +1361,7 @@ function AdminBilling({ user }) {
   );
 }
 
-function AdminDashboard({ user }) {
+function AdminDashboard() {
   const [dashboard, setDashboard] = useState(null);
   const [tickets, setTickets] = useState([]);
   const [conversations, setConversations] = useState({});
@@ -1431,17 +1377,17 @@ function AdminDashboard({ user }) {
 
   async function refresh() {
     const [summary, ticketData, employeeData, attendanceData, notificationData] = await Promise.all([
-      request("/api/admin/dashboard", { token: user.token }),
-      request("/api/admin/tickets", { token: user.token }),
-      request("/api/admin/employees", { token: user.token }),
-      request("/api/admin/attendance", { token: user.token }),
-      request("/api/admin/notifications", { token: user.token }),
+      request("/api/admin/dashboard"),
+      request("/api/admin/tickets"),
+      request("/api/admin/employees"),
+      request("/api/admin/attendance"),
+      request("/api/admin/notifications"),
     ]);
     setDashboard(summary);
     setTickets(ticketData);
     const conversationEntries = await Promise.all(ticketData.map(async (ticket) => [
       ticket.id,
-      await request(`/api/admin/tickets/${ticket.id}/conversation`, { token: user.token }),
+      await request(`/api/admin/tickets/${ticket.id}/conversation`),
     ]));
     setConversations(Object.fromEntries(conversationEntries));
     setEmployees(employeeData);
@@ -1451,12 +1397,12 @@ function AdminDashboard({ user }) {
 
   useEffect(() => {
     refresh().catch((loadError) => setError(loadError.message));
-  }, [user.token]);
+  }, []);
 
   async function act(path, options = {}) {
     setError("");
     try {
-      await request(path, { ...options, token: user.token });
+      await request(path, options);
       await refresh();
       return true;
     } catch (actionError) {
@@ -1500,7 +1446,7 @@ function AdminDashboard({ user }) {
     }
     setExpandedTicket(ticketId);
     try {
-      const savedNotes = await request(`/api/admin/tickets/${ticketId}/notes`, { token: user.token });
+      const savedNotes = await request(`/api/admin/tickets/${ticketId}/notes`);
       setTicketNotes((current) => ({ ...current, [ticketId]: savedNotes }));
     } catch (actionError) {
       setError(actionError.message);
@@ -1513,7 +1459,7 @@ function AdminDashboard({ user }) {
     if (!note) return;
     try {
       const saved = await request(`/api/admin/tickets/${ticketId}/notes`, {
-        method: "POST", token: user.token, body: { note },
+        method: "POST", body: { note },
       });
       setTicketNotes((current) => ({ ...current, [ticketId]: [...(current[ticketId] ?? []), saved] }));
       setDraftNotes((current) => ({ ...current, [ticketId]: "" }));
@@ -1646,7 +1592,7 @@ function AdminDashboard({ user }) {
           </article>)}
         </div>
       </section>
-      <AdminBilling user={user} />
+      <AdminBilling />
       <section className="ticket-section">
         <div className="service-heading"><div><span className="service-kicker">EMAIL ALERTS</span><h2>Notification outbox</h2><p>Ticket emails and their delivery status. They stay pending while email is not configured.</p></div></div>
         {notifications.slice(0, 10).map((notification) => <article className="employee-row notification-row" key={notification.id}>
@@ -1658,53 +1604,50 @@ function AdminDashboard({ user }) {
 }
 
 export default function App() {
-  const [session, setSession] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("goodspace-session") ?? "null");
-    } catch {
-      return null;
-    }
-  });
   const [user, setUser] = useState(null);
   const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(Boolean(session?.token));
+  const [loading, setLoading] = useState(true);
+  const [signOutError, setSignOutError] = useState("");
 
   useEffect(() => {
-    if (!session?.token) {
-      setLoading(false);
+    // Remove the login token that earlier versions kept in local storage.
+    localStorage.removeItem("goodspace-session");
+    request("/api/users/me")
+      .then(async (profile) => {
+        await loadTickets(profile);
+        setUser(profile);
+      })
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function loadTickets(profile) {
+    if (profile.role !== "CUSTOMER") {
+      setTickets([]);
       return;
     }
-    request("/api/users/me", { token: session.token })
-      .then(async (profile) => {
-        const signedInUser = { ...profile, token: session.token };
-        setUser(signedInUser);
-        if (profile.role === "CUSTOMER") {
-          try {
-            setTickets(await request("/api/tickets/mine", { token: session.token }));
-          } catch {
-            setTickets([]);
-          }
-        }
-      })
-      .catch(() => {
-        localStorage.removeItem("goodspace-session");
-        setSession(null);
-        setUser(null);
-      })
-      .finally(() => setLoading(false));
-  }, [session?.token]);
-
-  function signIn(result) {
-    const newSession = { token: result.token };
-    localStorage.setItem("goodspace-session", JSON.stringify(newSession));
-    setSession(newSession);
-    setUser({ ...result, token: newSession.token });
-    setTickets([]);
+    try {
+      setTickets(await request("/api/tickets/mine"));
+    } catch {
+      setTickets([]);
+    }
   }
 
-  function signOut() {
-    localStorage.removeItem("goodspace-session");
-    setSession(null);
+  async function signIn(profile) {
+    setSignOutError("");
+    await loadTickets(profile);
+    setUser(profile);
+  }
+
+  async function signOut() {
+    // Only the server can clear the HttpOnly cookie, so stay signed in on screen if it could not.
+    try {
+      await request("/api/auth/logout", { method: "POST" });
+    } catch {
+      setSignOutError("You are still signed in because Centrix could not be reached. Please try signing out again.");
+      return;
+    }
+    setSignOutError("");
     setUser(null);
     setTickets([]);
   }
@@ -1712,10 +1655,9 @@ export default function App() {
   async function savePropertyDetails(propertyDetails) {
     const profile = await request("/api/users/me/property-details", {
       method: "PUT",
-      token: session.token,
       body: propertyDetails,
     });
-    setUser({ ...profile, token: session.token });
+    setUser(profile);
   }
 
   function addTicket(ticket) {
@@ -1725,7 +1667,6 @@ export default function App() {
   async function updateCustomerTicketStatus(ticketId, status) {
     const updated = await request(`/api/tickets/${ticketId}/status`, {
       method: "PATCH",
-      token: session.token,
       body: { status },
     });
     setTickets((current) => current.map((ticket) => ticket.id === ticketId ? updated : ticket));
@@ -1734,7 +1675,6 @@ export default function App() {
   async function submitCompletionDecision(ticketId, decision) {
     const updated = await request(`/api/tickets/${ticketId}/completion`, {
       method: "POST",
-      token: session.token,
       body: decision,
     });
     setTickets((current) => current.map((ticket) => ticket.id === ticketId ? updated : ticket));
@@ -1743,7 +1683,6 @@ export default function App() {
   async function submitCustomerReply(ticketId, replyToNoteId, note) {
     const updated = await request(`/api/tickets/${ticketId}/conversation`, {
       method: "POST",
-      token: session.token,
       body: { replyToNoteId, note },
     });
     setTickets((current) => current.map((ticket) => ticket.id === ticketId ? updated : ticket));
@@ -1758,6 +1697,7 @@ export default function App() {
         <span className="topbar-note">{user ? (ACCOUNT_TYPES[user.accountType] ?? "Property services") : "Building care, made simple"} <span aria-hidden="true">✳</span></span>
         {user && <button className="header-signout" onClick={signOut} type="button">Sign out <span aria-hidden="true">↗</span></button>}
       </header>
+      {signOutError && <p className="form-error page-error" role="alert">{signOutError}</p>}
       {loading ? (
         <div className="loading-card page-loading" role="status">Getting your services ready…</div>
       ) : user ? (
@@ -1769,7 +1709,7 @@ export default function App() {
               <p className="form-intro">Your Centrix employee account is awaiting admin approval. You’ll be able to access assigned tickets and attendance after approval.</p>
             </section>
           ) : user.role === "ADMIN" || user.role === "SUPER_ADMIN" ? (
-            <AdminDashboard user={user} />
+            <AdminDashboard />
           ) : user.role === "EMPLOYEE" ? (
             <EmployeeDashboard user={user} />
           ) : user.accountType && user.propertyName && user.propertyAddress ? (

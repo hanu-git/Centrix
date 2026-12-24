@@ -1,0 +1,76 @@
+const API_URL = import.meta.env?.VITE_API_URL ?? "";
+const SAFE_METHODS = new Set(["GET", "HEAD"]);
+
+// The login token lives in an HttpOnly cookie, so scripts never see it. The CSRF token is held only in memory.
+let csrfTokenPromise = null;
+
+function getCsrfToken() {
+  csrfTokenPromise ??= fetch(`${API_URL}/api/auth/csrf`, { credentials: "include" })
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error("Could not reach Centrix securely. Please try again.");
+      }
+      return response.json();
+    })
+    .then(({ token }) => token)
+    .catch((error) => {
+      csrfTokenPromise = null;
+      throw error;
+    });
+  return csrfTokenPromise;
+}
+
+async function send(path, { method = "GET", headers, body } = {}, canRetry = true) {
+  const needsCsrf = !SAFE_METHODS.has(method);
+  const response = await fetch(`${API_URL}${path}`, {
+    method,
+    credentials: "include",
+    headers: { ...headers, ...(needsCsrf ? { "X-XSRF-TOKEN": await getCsrfToken() } : {}) },
+    body,
+  });
+  if (needsCsrf && canRetry && response.status === 403) {
+    const payload = await response.clone().json().catch(() => ({}));
+    if (payload.code === "CSRF_TOKEN_INVALID") {
+      csrfTokenPromise = null;
+      return send(path, { method, headers, body }, false);
+    }
+  }
+  return response;
+}
+
+async function readJson(response, fallbackMessage) {
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.message ?? fallbackMessage);
+  }
+  return payload;
+}
+
+export async function request(path, options = {}) {
+  const response = await send(path, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...options.headers },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  return readJson(response, "Something went wrong. Please try again.");
+}
+
+export async function uploadRequest(path, formData, method = "POST") {
+  const response = await send(path, { method, body: formData });
+  return readJson(response, "The file could not be uploaded. Please try again.");
+}
+
+export async function downloadInvoiceDocument(path, filename) {
+  const response = await send(path);
+  if (!response.ok) {
+    await readJson(response, "The document could not be downloaded.");
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

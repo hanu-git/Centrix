@@ -61,6 +61,41 @@ async function request(path, options = {}) {
   return payload;
 }
 
+async function uploadRequest(path, token, formData, method = "POST") {
+  const response = await fetch(`${API_URL}${path}`, {
+    method,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData,
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.message ?? "The file could not be uploaded. Please try again.");
+  }
+  return payload;
+}
+
+async function downloadInvoiceDocument(path, token, filename) {
+  const response = await fetch(`${API_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(payload.message ?? "The document could not be downloaded.");
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function formatCurrency(value, currency = "INR") {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(Number(value));
+}
+
 function Brand() {
   return (
     <a className="brand" href="/" aria-label="Centrix home">
@@ -603,6 +638,72 @@ function VendorDetails({ ticket }) {
   );
 }
 
+function CustomerInvoices({ user }) {
+  const [invoices, setInvoices] = useState([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    request("/api/customer/invoices", { token: user.token }).then((invoiceData) => {
+      if (active) setInvoices(invoiceData);
+    }).catch((loadError) => {
+      if (active) setError(loadError.message);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [user.token]);
+
+  async function download(invoice, documentItem) {
+    try {
+      await downloadInvoiceDocument(
+        `/api/customer/invoices/${invoice.id}/documents/${documentItem.id}`,
+        user.token,
+        documentItem.originalFilename,
+      );
+    } catch (downloadError) {
+      setError(downloadError.message);
+    }
+  }
+
+  return (
+    <section className="ticket-section invoice-section" id="customer-invoices">
+      <div className="service-heading">
+        <div><span className="service-kicker">RECORDS</span><h2>Invoices</h2><p>Invoices from Centrix for your records. Payment is arranged separately, not in this app.</p></div>
+        <span className="service-count">{invoices.length} invoices</span>
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {loading ? <p className="empty-state">Loading invoices…</p> : invoices.length === 0 ? (
+        <p className="empty-state">You don’t have any invoices yet.</p>
+      ) : (
+        <div className="invoice-list">
+          {invoices.map((invoice) => (
+            <article className="invoice-card" key={invoice.id}>
+              <div className="invoice-card-heading">
+                <div><span className="ticket-number">{invoice.invoiceNumber}</span><h3>{invoice.description}</h3></div>
+              </div>
+              <div className="invoice-summary">
+                <strong>{formatCurrency(invoice.amount, invoice.currency)}</strong>
+                <span>Due {invoice.dueDate}</span>
+                {invoice.ticketId && <span>Ticket #{invoice.ticketId}{invoice.ticketService ? ` · ${invoice.ticketService}` : ""}</span>}
+              </div>
+              <div className="invoice-documents">
+                <strong>Documents</strong>
+                {invoice.documents.length === 0 ? <small>No documents attached.</small> : invoice.documents.map((documentItem) => (
+                  <button className="text-action" key={documentItem.id} onClick={() => download(invoice, documentItem)} type="button">
+                    {documentItem.originalFilename}
+                  </button>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function CustomerDashboard({ user, tickets, onTicketCreated, onTicketStatusChanged, onCompletionDecision, onCustomerReply }) {
   const [selectedService, setSelectedService] = useState(null);
   const [completionForm, setCompletionForm] = useState(null);
@@ -630,6 +731,7 @@ function CustomerDashboard({ user, tickets, onTicketCreated, onTicketStatusChang
       <nav className="customer-shortcuts" aria-label="Customer home sections">
         <a href="#customer-services">Services <span>{services.length}</span></a>
         <a href="#customer-requests">My requests <span>{tickets.length}</span></a>
+        <a href="#customer-invoices">Invoices</a>
       </nav>
       <div className="customer-home-grid">
       <section className="service-actions customer-services" id="customer-services">
@@ -726,6 +828,7 @@ function CustomerDashboard({ user, tickets, onTicketCreated, onTicketStatusChang
         />
       </section>
       </div>
+      <CustomerInvoices user={user} />
       {selectedService && (
         <TicketRequestForm
           service={selectedService}
@@ -916,6 +1019,236 @@ function EmployeeDashboard({ user }) {
           tickets={tickets}
         />
       </section>
+    </section>
+  );
+}
+
+function AdminInvoices({ user }) {
+  const [invoices, setInvoices] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [ticketOptions, setTicketOptions] = useState([]);
+  const [ticketLoading, setTicketLoading] = useState(false);
+  const [invoiceForm, setInvoiceForm] = useState({
+    type: "CUSTOMER",
+    customerId: "",
+    ticketId: "",
+    description: "",
+    amount: "",
+    dueDate: new Date().toISOString().slice(0, 10),
+    vendorName: "",
+    vendorPhone: "",
+    vendorCompany: "",
+    vendorAddress: "",
+  });
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  async function refresh() {
+    const [invoiceData, customerData] = await Promise.all([
+      request("/api/admin/invoices", { token: user.token }),
+      request("/api/admin/invoices/customers", { token: user.token }),
+    ]);
+    setInvoices(invoiceData);
+    setCustomers(customerData);
+  }
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      request("/api/admin/invoices", { token: user.token }),
+      request("/api/admin/invoices/customers", { token: user.token }),
+    ]).then(([invoiceData, customerData]) => {
+      if (active) {
+        setInvoices(invoiceData);
+        setCustomers(customerData);
+      }
+    }).catch((loadError) => {
+      if (active) setError(loadError.message);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [user.token]);
+
+  useEffect(() => {
+    if (!invoiceForm.customerId) {
+      setTicketOptions([]);
+      setTicketLoading(false);
+      return undefined;
+    }
+    let active = true;
+    setTicketOptions([]);
+    setTicketLoading(true);
+    request(`/api/admin/invoices/customers/${invoiceForm.customerId}/tickets`, { token: user.token })
+      .then((ticketsForCustomer) => {
+        if (active) setTicketOptions(ticketsForCustomer);
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message);
+      })
+      .finally(() => {
+        if (active) setTicketLoading(false);
+      });
+    return () => { active = false; };
+  }, [user.token, invoiceForm.customerId]);
+
+  function updateForm(field, value) {
+    setInvoiceForm((current) => ({ ...current, [field]: value }));
+  }
+
+  async function createInvoice(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const invoice = {
+      type: invoiceForm.type,
+      customerId: invoiceForm.type === "CUSTOMER" ? Number(invoiceForm.customerId) : null,
+      ticketId: invoiceForm.type === "CUSTOMER" && invoiceForm.ticketId ? Number(invoiceForm.ticketId) : null,
+      description: invoiceForm.description.trim(),
+      amount: Number(invoiceForm.amount),
+      dueDate: invoiceForm.dueDate,
+      vendorName: invoiceForm.type === "VENDOR" ? invoiceForm.vendorName.trim() : null,
+      vendorPhone: invoiceForm.type === "VENDOR" ? invoiceForm.vendorPhone.trim() : null,
+      vendorCompany: invoiceForm.type === "VENDOR" ? invoiceForm.vendorCompany.trim() || null : null,
+      vendorAddress: invoiceForm.type === "VENDOR" ? invoiceForm.vendorAddress.trim() || null : null,
+    };
+    const formData = new FormData();
+    formData.append("invoice", new Blob([JSON.stringify(invoice)], { type: "application/json" }));
+    const document = form.elements.document.files[0];
+    if (document) formData.append("document", document);
+    setError("");
+    setSuccess("");
+    try {
+      await uploadRequest("/api/admin/invoices", user.token, formData);
+      form.reset();
+      setInvoiceForm({
+        type: invoiceForm.type,
+        customerId: "",
+        ticketId: "",
+        description: "",
+        amount: "",
+        dueDate: new Date().toISOString().slice(0, 10),
+        vendorName: "",
+        vendorPhone: "",
+        vendorCompany: "",
+        vendorAddress: "",
+      });
+      await refresh();
+      setSuccess("Invoice created successfully.");
+    } catch (createError) {
+      setError(createError.message);
+    }
+  }
+
+  async function download(invoice, documentItem) {
+    try {
+      await downloadInvoiceDocument(
+        `/api/admin/invoices/${invoice.id}/documents/${documentItem.id}`,
+        user.token,
+        documentItem.originalFilename,
+      );
+    } catch (downloadError) {
+      setError(downloadError.message);
+    }
+  }
+
+  return (
+    <section className="ticket-section invoice-section admin-billing">
+      <div className="service-heading">
+        <div><span className="service-kicker">RECORDS · ADMIN ONLY</span><h2>Invoices & vendor bills</h2><p>Keep a record of customer invoices and vendor bills. Payments are handled outside this app.</p></div>
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {success && <p className="form-success" role="status">{success}</p>}
+      <form className="invoice-create-form" onSubmit={createInvoice}>
+        <h3>Create an invoice</h3>
+        <div className="invoice-form-grid">
+          <label>Invoice type
+            <select onChange={(event) => updateForm("type", event.target.value)} value={invoiceForm.type}>
+              <option value="CUSTOMER">Customer charge</option>
+              <option value="VENDOR">Vendor bill</option>
+            </select>
+          </label>
+          {invoiceForm.type === "CUSTOMER" ? <>
+            <label>Customer
+              <select onChange={(event) => {
+                const customerId = event.target.value;
+                setTicketOptions([]);
+                setTicketLoading(Boolean(customerId));
+                setInvoiceForm((current) => ({ ...current, customerId, ticketId: "" }));
+              }} required value={invoiceForm.customerId}>
+                <option value="">Choose customer…</option>
+                {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name} · {customer.propertyName || customer.email}</option>)}
+              </select>
+            </label>
+            <label>Related ticket <span>(required)</span>
+              <select onChange={(event) => updateForm("ticketId", event.target.value)} required value={invoiceForm.ticketId}>
+                <option value="">{ticketLoading ? "Loading tickets…" : "Choose service ticket…"}</option>
+                {ticketOptions.map((ticket) => <option key={ticket.id} value={ticket.id}>Ticket #{ticket.id} · {ticket.serviceName} · {ticket.status.replaceAll("_", " ")}</option>)}
+              </select>
+            </label>
+            {invoiceForm.customerId && !ticketLoading && ticketOptions.length === 0 && <p className="invoice-form-hint">This customer has no tickets yet. Create a service request before invoicing.</p>}
+          </> : <>
+            <label>Vendor name
+              <input maxLength="120" onChange={(event) => updateForm("vendorName", event.target.value)} required value={invoiceForm.vendorName} />
+            </label>
+            <label>Vendor phone
+              <input maxLength="30" onChange={(event) => updateForm("vendorPhone", event.target.value)} required type="tel" value={invoiceForm.vendorPhone} />
+            </label>
+            <label>Company <span>(optional)</span>
+              <input maxLength="120" onChange={(event) => updateForm("vendorCompany", event.target.value)} value={invoiceForm.vendorCompany} />
+            </label>
+            <label>Vendor address <span>(optional)</span>
+              <input maxLength="500" onChange={(event) => updateForm("vendorAddress", event.target.value)} value={invoiceForm.vendorAddress} />
+            </label>
+          </>}
+          <label>Service / invoice details
+            <textarea maxLength="1000" onChange={(event) => updateForm("description", event.target.value)} required rows="3" value={invoiceForm.description} />
+          </label>
+          <label>Amount (INR)
+            <input min="0.01" onChange={(event) => updateForm("amount", event.target.value)} required step="0.01" type="number" value={invoiceForm.amount} />
+          </label>
+          <label>Due date
+            <input onChange={(event) => updateForm("dueDate", event.target.value)} required type="date" value={invoiceForm.dueDate} />
+          </label>
+          <label>Invoice image or PDF <span>(optional, max 10 MB)</span>
+            <input accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" name="document" type="file" />
+          </label>
+        </div>
+        <button className="small-button" type="submit">Create invoice</button>
+      </form>
+      <div className="invoice-list-heading"><h3>All invoices</h3><span>{invoices.length} total</span></div>
+      {loading ? <p className="empty-state">Loading invoices…</p> : invoices.length === 0 ? (
+        <p className="empty-state">No invoices have been created.</p>
+      ) : (
+        <div className="invoice-list">
+          {invoices.map((invoice) => (
+            <article className="invoice-card" key={invoice.id}>
+              <div className="invoice-card-heading">
+                <div><span className="ticket-number">{invoice.invoiceNumber} · {invoice.type === "CUSTOMER" ? "Customer invoice" : "Vendor bill"}</span><h3>{invoice.description}</h3></div>
+              </div>
+              <div className="invoice-summary">
+                <strong>{formatCurrency(invoice.amount, invoice.currency)}</strong>
+                <span>Due {invoice.dueDate}</span>
+                {invoice.type === "CUSTOMER" ? (
+                  <span>{invoice.customerName} · {invoice.customerEmail} · {invoice.propertyName || "Property not listed"}</span>
+                ) : (
+                  <span>{invoice.vendorName} · {invoice.vendorPhone}{invoice.vendorCompany ? ` · ${invoice.vendorCompany}` : ""}</span>
+                )}
+                {invoice.ticketId && <span>Ticket #{invoice.ticketId}{invoice.ticketService ? ` · ${invoice.ticketService}` : ""}</span>}
+              </div>
+              <div className="invoice-documents">
+                <strong>Documents</strong>
+                {invoice.documents.length === 0 ? <small>No documents attached.</small> : invoice.documents.map((documentItem) => (
+                  <button className="text-action" key={documentItem.id} onClick={() => download(invoice, documentItem)} type="button">
+                    {documentItem.originalFilename}
+                  </button>
+                ))}
+              </div>
+              <small className="invoice-audit">Created by {invoice.createdByName} · Updated by {invoice.updatedByName || "—"} · {formatDate(invoice.updatedAt)}</small>
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -1151,6 +1484,7 @@ function AdminDashboard({ user }) {
           </article>)}
         </div>
       </section>
+      <AdminInvoices user={user} />
       <section className="ticket-section">
         <div className="service-heading"><div><span className="service-kicker">ASSIGNMENT ALERTS</span><h2>Notification outbox</h2><p>Assignment email alerts are recorded locally until SMTP delivery is configured.</p></div></div>
         {notifications.slice(0, 10).map((notification) => <article className="employee-row notification-row" key={notification.id}>

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
     boolean existsByEmail(String email);
+    List<User> findByRoleOrderByNameAsc(UserRole role);
     List<User> findByRoleInOrderByNameAsc(List<UserRole> roles);
     List<User> findByRoleAndAccountStatusOrderByCreatedAtDesc(UserRole role, AccountStatus status);
 }

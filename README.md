@@ -32,11 +32,11 @@ Flyway applies database migrations at startup. Existing account types are conver
 
 ## Employees and first administrator
 
-Employees can register using **Create account → Centrix employee**. Employee registrations remain pending and cannot access staff tools until an administrator approves them. Customers continue to register with their property type, name, and address.
+Employees can register using **Create account → Centrix employee**. Employee registrations remain pending and cannot access staff tools until an administrator approves them. Customers continue to register with their property type, name, and address, and a customer account can never be made an admin or super admin.
 
 To bootstrap the first admin without a hard-coded password:
 
-1. Register through the customer signup form with an email address you control and a password you choose. Notifications for this account go to that address.
+1. Register using **Create account → Centrix employee**, because only employee accounts can become super admins. Use an email address you control and a password you choose. Notifications for this account go to that address.
 2. In pgAdmin Query Tool, connected to the `goodspace` database, open [create-first-admin.sql](server/src/main/resources/db/manual/create-first-admin.sql), put that email address between the quotes after `admin_email TEXT :=`, and run it. Don't commit the edited file.
 3. Sign in with that address. The account now has the `SUPER_ADMIN` role and can approve employee signups, assign roles, manage tickets, and see attendance.
 

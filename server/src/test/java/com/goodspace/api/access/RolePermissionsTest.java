@@ -95,6 +95,7 @@ class RolePermissionsTest extends ApiIntegrationTest {
 
         changeRole(admin, superAdmin, UserRole.EMPLOYEE, 404);
         changeRole(admin, customer, UserRole.ADMIN, 404);
+        changeRole(signIn(superAdmin), customer, UserRole.SUPER_ADMIN, 404);
 
         assertThat(roleOf(superAdmin)).isEqualTo(UserRole.SUPER_ADMIN);
         assertThat(roleOf(customer)).isEqualTo(UserRole.CUSTOMER);

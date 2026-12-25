@@ -174,9 +174,9 @@ Keep the `.jks` file and its passwords in a password manager, with a second copy
 
 Everyone can delete their own account under **Your account** at the bottom of the page. `https://centrixfacilities.com/#delete-account` leads straight there, and is the link to give Google Play. Deletion erases the person's name, email, phone and property, and for customers also the text, messages and notification emails on their tickets. An anonymous record of each ticket stays: service, dates, status, rating and who was assigned. Every record that refers to the person, such as ticket notes, assignments, attendance and invoices, then shows "Deleted user". Unfinished customer tickets are canceled. An employee's unfinished tickets become unassigned, emails to them or naming them to customers are erased, and their hours and notes stay without a name. The last super admin cannot delete their account. Payment references, payment screenshots and admin payment notes are erased too. Invoices, including their description and attached invoice file, stay as business records and may still name the customer.
 
-### Privacy policy
+### Privacy policy and terms
 
-`client/public/privacy/index.html` is the privacy policy, published at `https://centrixfacilities.com/privacy` and linked from the website and the apps. Update it, and its effective date, whenever Centrix starts to collect, share or keep personal data differently.
+`client/public/privacy/index.html` and `client/public/terms/index.html` are published at `https://centrixfacilities.com/privacy` and `https://centrixfacilities.com/terms`, and linked from sign-up, the website and the apps. Update the privacy policy, and its effective date, whenever Centrix starts to collect, share or keep personal data differently.
 
 ## Login security and production settings
 

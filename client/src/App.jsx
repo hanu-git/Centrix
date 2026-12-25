@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AccountPanel, isDeletionLink, PrivacyPolicyLink } from "./AccountPanel.jsx";
+import { AccountPanel, isDeletionLink, PrivacyPolicyLink, TermsLink } from "./AccountPanel.jsx";
 import { downloadInvoiceDocument, request, uploadRequest } from "./api.js";
 import { useDialogDismiss } from "./mobile.js";
 import { PasswordResetForm } from "./PasswordReset.jsx";
@@ -211,6 +211,7 @@ function AuthForm({ onAuthenticated, onPasswordReset, resetEmail }) {
         </label>
         {!isSignup && <button className="text-action forgot-password" onClick={() => setMode("forgot")} type="button">Forgot password?</button>}
         {error && <p className="form-error" role="alert">{error}</p>}
+        {isSignup && <p className="signup-terms">By creating an account, you confirm you are 18 or over, agree to the <TermsLink />, and have read the <PrivacyPolicyLink />.</p>}
         <button className="submit-button" disabled={busy} type="submit">
           {busy ? "One moment…" : isEmployeeSignup ? "Request employee access" : isSignup ? "Create my account" : "Sign in"}
           {!busy && <span aria-hidden="true">↗</span>}
@@ -1667,7 +1668,7 @@ export default function App() {
             </section>
             <div className="form-column">
               <AuthForm key={resetEmail} onAuthenticated={signIn} onPasswordReset={showPasswordReset} resetEmail={resetEmail} />
-              <PrivacyPolicyLink />
+              <div className="legal-links"><PrivacyPolicyLink /><TermsLink /></div>
               <Footer />
             </div>
           </div>

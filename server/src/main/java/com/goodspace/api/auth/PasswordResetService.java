@@ -2,6 +2,7 @@ package com.goodspace.api.auth;
 
 import com.goodspace.api.notification.MailSettings;
 import com.goodspace.api.notification.Mailer;
+import com.goodspace.api.push.PushDevices;
 import com.goodspace.api.user.AccountStatus;
 import com.goodspace.api.user.User;
 import com.goodspace.api.user.UserRepository;
@@ -33,6 +34,7 @@ public class PasswordResetService {
 
     private final UserRepository users;
     private final PasswordResetCodeRepository codes;
+    private final PushDevices pushDevices;
     private final PasswordEncoder passwordEncoder;
     private final Mailer mailer;
     private final MailSettings mailSettings;
@@ -43,12 +45,14 @@ public class PasswordResetService {
     public PasswordResetService(
             UserRepository users,
             PasswordResetCodeRepository codes,
+            PushDevices pushDevices,
             PasswordEncoder passwordEncoder,
             Mailer mailer,
             MailSettings mailSettings,
             TransactionTemplate transactions) {
         this.users = users;
         this.codes = codes;
+        this.pushDevices = pushDevices;
         this.passwordEncoder = passwordEncoder;
         this.mailer = mailer;
         this.mailSettings = mailSettings;
@@ -114,6 +118,8 @@ public class PasswordResetService {
         }
         issued.markUsed();
         user.changePassword(passwordEncoder.encode(newPassword));
+        // This signs out every device. Each one registers again at the next sign-in.
+        pushDevices.removeAll(user.getId());
         return Optional.of(user);
     }
 

@@ -3,12 +3,19 @@ package com.goodspace.api.ticket;
 import com.goodspace.api.notification.MailSettings;
 import com.goodspace.api.notification.NotificationOutbox;
 import com.goodspace.api.notification.NotificationOutboxRepository;
+import com.goodspace.api.push.PushMessage;
+import com.goodspace.api.user.AccountStatus;
 import com.goodspace.api.user.User;
+import com.goodspace.api.user.UserRepository;
+import com.goodspace.api.user.UserRole;
+import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 /**
- * Decides who is emailed about each ticket event. The emails are only added to the outbox here, in the caller's
- * transaction, so an event that is rolled back sends nothing.
+ * Decides who is emailed, and notified in the phone app, about each ticket event. The emails are only added to the
+ * outbox here, in the caller's transaction, and push notifications wait for its commit, so an event that is rolled
+ * back sends nothing.
  *
  * <p>Customers are never told about vendors or private staff notes, matching what the app shows them.
  */
@@ -16,14 +23,23 @@ import org.springframework.stereotype.Component;
 public class TicketNotifications {
     private final NotificationOutboxRepository outbox;
     private final MailSettings settings;
+    private final UserRepository users;
+    private final ApplicationEventPublisher events;
 
-    TicketNotifications(NotificationOutboxRepository outbox, MailSettings settings) {
+    TicketNotifications(
+            NotificationOutboxRepository outbox,
+            MailSettings settings,
+            UserRepository users,
+            ApplicationEventPublisher events) {
         this.outbox = outbox;
         this.settings = settings;
+        this.users = users;
+        this.events = events;
     }
 
     void opened(ServiceTicket ticket) {
-        toCustomer(ticket, "Centrix request received", "We have received your request and will assign someone to it."
+        // No push: the customer has just sent it from the app.
+        emailCustomer(ticket, "Centrix request received", "We have received your request and will assign someone to it."
                 + "\n\nYour request: " + ticket.getRequestDetails());
         toSupport(ticket, "New Centrix ticket", staffDetails(ticket));
     }
@@ -78,6 +94,11 @@ public class TicketNotifications {
         if (ticket.getRequester().isDeleted()) {
             return;
         }
+        emailCustomer(ticket, subject, message);
+        push(ticket, List.of(ticket.getRequester()), subject);
+    }
+
+    private void emailCustomer(ServiceTicket ticket, String subject, String message) {
         String body = "Hello " + ticket.getRequesterName() + ",\n\n" + message
                 + "\n\nService: " + ticket.getServiceName()
                 + "\nProperty: " + ticket.getPropertyName();
@@ -88,24 +109,33 @@ public class TicketNotifications {
         add(ticket, ticket.getRequester().getEmail(), subject, body);
     }
 
-    /** Emails the assigned employee, or the support inbox when nobody is assigned or that account was deleted. */
+    /** Tells the assigned employee, or support when nobody is assigned or that account was deleted. */
     private void toStaff(ServiceTicket ticket, String subject, String message) {
         User employee = ticket.getAssignedEmployee();
         if (employee == null || employee.isDeleted()) {
             toSupport(ticket, subject, message);
         } else {
             add(ticket, employee.getEmail(), subject, message);
+            push(ticket, List.of(employee), subject);
         }
     }
 
+    /** Emails the support inbox and notifies every admin's phone. */
     private void toSupport(ServiceTicket ticket, String subject, String message) {
         if (settings.hasSupportAddress()) {
             add(ticket, settings.supportAddress(), subject, message);
         }
+        push(ticket, users.findByRoleInAndAccountStatus(
+                List.of(UserRole.ADMIN, UserRole.SUPER_ADMIN), AccountStatus.APPROVED), subject);
     }
 
     private void add(ServiceTicket ticket, String recipient, String subject, String body) {
         outbox.save(new NotificationOutbox(ticket, recipient, subject + ": #" + ticket.getId(), body));
+    }
+
+    private void push(ServiceTicket ticket, List<User> recipients, String title) {
+        events.publishEvent(new PushMessage(recipients.stream().map(User::getId).toList(), ticket.getId(), title,
+                "Ticket #" + ticket.getId() + ": " + ticket.getServiceName()));
     }
 
     private String staffDetails(ServiceTicket ticket) {

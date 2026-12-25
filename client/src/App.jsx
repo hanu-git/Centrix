@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AccountPanel, isDeletionLink, PrivacyPolicyLink, TermsLink } from "./AccountPanel.jsx";
 import { downloadInvoiceDocument, request, uploadRequest } from "./api.js";
 import { useDialogDismiss } from "./mobile.js";
+import { removePhone, stopNotifications, usePushNotifications } from "./push.js";
 import { PasswordResetForm } from "./PasswordReset.jsx";
 
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL ?? "";
@@ -741,7 +742,7 @@ function CustomerDashboard({ user, tickets, onTicketCreated, onTicketStatusChang
         <TicketQueue
           emptyMessage="You haven’t submitted a service request yet."
           renderTicket={(ticket, currentTime) => (
-            <article className="ticket-card" key={ticket.id}>
+            <article className="ticket-card" id={`ticket-${ticket.id}`} key={ticket.id}>
               <div className="ticket-card-heading">
                 <div><span className="ticket-number">Ticket #{ticket.id}</span><h3>{ticket.serviceName}</h3><TicketIndicators currentTime={currentTime} ticket={ticket} /></div>
                 <span className={`status-pill status-${ticket.status.toLowerCase()}`}>{STATUS_LABELS[ticket.status]}</span>
@@ -1497,6 +1498,10 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [signOutError, setSignOutError] = useState("");
   const [resetEmail, setResetEmail] = useState("");
+  const [staffRefresh, setStaffRefresh] = useState(0);
+  const isPendingEmployee = user?.role === "EMPLOYEE" && user?.accountStatus === "PENDING";
+
+  usePushNotifications(Boolean(user) && !isPendingEmployee, { onReceived: refreshTickets, onOpened: openTicket });
 
   useEffect(() => {
     // Remove the login token that earlier versions kept in local storage.
@@ -1540,6 +1545,28 @@ export default function App() {
     }
   }
 
+  /** Updates a customer's list after a notification. Unlike loadTickets, it keeps the current list if it fails. */
+  async function refreshTickets() {
+    if (user.role !== "CUSTOMER") return;
+    try {
+      setTickets(await request("/api/tickets/mine"));
+    } catch {
+      // The list is only out of date, and the next visit loads it again.
+    }
+  }
+
+  async function openTicket(ticketId) {
+    if (user.role !== "CUSTOMER") {
+      setStaffRefresh((count) => count + 1);
+      return;
+    }
+    await refreshTickets();
+    window.requestAnimationFrame(() => {
+      const target = document.getElementById(`ticket-${ticketId}`) ?? document.getElementById("customer-requests");
+      target?.scrollIntoView({ block: "center" });
+    });
+  }
+
   async function signIn(profile) {
     setSignOutError("");
     setResetEmail("");
@@ -1549,12 +1576,14 @@ export default function App() {
 
   async function signOut() {
     // Only the server can clear the HttpOnly cookie, so stay signed in on screen if it could not.
+    await removePhone();
     try {
       await request("/api/auth/logout", { method: "POST" });
     } catch {
       setSignOutError("You are still signed in because Centrix could not be reached. Please try signing out again.");
       return;
     }
+    await stopNotifications();
     showSignedOut();
   }
 
@@ -1606,8 +1635,6 @@ export default function App() {
     setTickets((current) => current.map((ticket) => ticket.id === ticketId ? updated : ticket));
   }
 
-  const isPendingEmployee = user?.role === "EMPLOYEE" && user?.accountStatus === "PENDING";
-
   return (
     <main className="page-shell">
       <header className="topbar">
@@ -1627,9 +1654,9 @@ export default function App() {
               <p className="form-intro">Your Centrix employee account is awaiting admin approval. You’ll be able to access assigned tickets and attendance after approval.</p>
             </section>
           ) : user.role === "ADMIN" || user.role === "SUPER_ADMIN" ? (
-            <AdminDashboard />
+            <AdminDashboard key={staffRefresh} />
           ) : user.role === "EMPLOYEE" ? (
-            <EmployeeDashboard user={user} />
+            <EmployeeDashboard key={staffRefresh} user={user} />
           ) : user.accountType && user.propertyName && user.propertyAddress ? (
             <CustomerDashboard
               user={user}

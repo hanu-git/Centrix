@@ -3,7 +3,8 @@ import { request } from "./api.js";
 import { useDialogDismiss } from "./mobile.js";
 import { PasswordResetDialog } from "./PasswordReset.jsx";
 
-const PRIVACY_POLICY_URL = import.meta.env.VITE_PRIVACY_POLICY_URL;
+// The website serves its own copy of the policy. The phone apps set the full address in .env.app.
+const PRIVACY_POLICY_URL = import.meta.env.VITE_PRIVACY_POLICY_URL || "/privacy";
 
 /** The address the app stores list for account deletion, <website>/#delete-account, opens the form after sign-in. */
 export function isDeletionLink() {
@@ -11,7 +12,6 @@ export function isDeletionLink() {
 }
 
 export function PrivacyPolicyLink() {
-  if (!PRIVACY_POLICY_URL) return null;
   return <a className="privacy-link" href={PRIVACY_POLICY_URL} rel="noreferrer" target="_blank">Privacy policy</a>;
 }
 

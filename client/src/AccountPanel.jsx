@@ -3,7 +3,9 @@ import { request } from "./api.js";
 import { useDialogDismiss } from "./mobile.js";
 import { PasswordResetDialog } from "./PasswordReset.jsx";
 
-const PRIVACY_POLICY_URL = import.meta.env.VITE_PRIVACY_POLICY_URL;
+// The website serves these pages itself. The phone apps set the full addresses in .env.app.
+const PRIVACY_POLICY_URL = import.meta.env.VITE_PRIVACY_POLICY_URL || "/privacy";
+const TERMS_URL = import.meta.env.VITE_TERMS_URL || "/terms";
 
 /** The address the app stores list for account deletion, <website>/#delete-account, opens the form after sign-in. */
 export function isDeletionLink() {
@@ -11,8 +13,11 @@ export function isDeletionLink() {
 }
 
 export function PrivacyPolicyLink() {
-  if (!PRIVACY_POLICY_URL) return null;
   return <a className="privacy-link" href={PRIVACY_POLICY_URL} rel="noreferrer" target="_blank">Privacy policy</a>;
+}
+
+export function TermsLink() {
+  return <a className="privacy-link" href={TERMS_URL} rel="noreferrer" target="_blank">Terms and conditions</a>;
 }
 
 function DeleteAccountDialog({ user, onClose, onDeleted }) {
@@ -88,6 +93,7 @@ export function AccountPanel({ user, onDeleted, onPasswordReset }) {
       </div>
       <div className="account-actions">
         <PrivacyPolicyLink />
+        <TermsLink />
         <button className="small-button" onClick={() => setResettingPassword(true)} type="button">Reset password</button>
         <button className="small-button danger-button" onClick={() => setDeleting(true)} type="button">Delete account</button>
       </div>

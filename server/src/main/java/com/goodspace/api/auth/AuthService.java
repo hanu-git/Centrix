@@ -10,6 +10,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -76,6 +77,7 @@ public class AuthService {
         }
     }
 
+    @Transactional
     public AuthResponse login(AuthRequest request) {
         String email = normalizeEmail(request.email());
         User user = users.findByEmail(email)
@@ -91,7 +93,7 @@ public class AuthService {
 
     private AuthResponse createResponse(User user) {
         return new AuthResponse(
-                jwtService.createToken(user.getEmail()),
+                jwtService.createToken(user.getEmail(), user.getSessionVersion()),
                 user.getName(),
                 user.getEmail(),
                 user.getAccountType(),
@@ -105,7 +107,7 @@ public class AuthService {
                 user.getPhoneNumber());
     }
 
-    private String normalizeEmail(String email) {
+    static String normalizeEmail(String email) {
         return email.trim().toLowerCase(java.util.Locale.ROOT);
     }
 }

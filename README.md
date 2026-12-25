@@ -87,6 +87,17 @@ To show the support address in the app footer, set `VITE_SUPPORT_EMAIL=support@c
 
 The startup log says whether email is on, or which variables are missing. Failed sends are retried after 1 minute, 5 minutes, 30 minutes, and then every 2 hours, up to the limit. Each row records its status (`PENDING`, `SENDING`, `SENT`, `FAILED`, or `EXPIRED`), attempts, sent time, and last error, which admins can see in the notification outbox. `SENT` means the mail server accepted the message, not that it reached the inbox. If the API stops in the middle of a send, that email can be sent twice. Migration V13 adds the delivery columns.
 
+## Forgotten and changed passwords
+
+**Forgot password?** on the sign-in form emails a 6-digit code to the account's address. The person enters it with a new password. **Reset password** under **Your account** does the same for someone who is signed in. Saving a new password signs the account out on every device and emails a notice to its owner.
+
+- Codes expire after 10 minutes, work once, and stop working after 5 wrong guesses. Only a hash is stored.
+- An account can get 10 codes in 24 hours, and has to wait a minute to replace a code that still works. Requests beyond that send nothing.
+- The answer is the same whether or not an account exists. Rejected and deleted accounts get no code.
+- These emails use the same mail settings and sender as [ticket emails](#ticket-emails), but skip the notification outbox, because admins can read it. They are sent once, without automatic retries; failures are in the API log. While email is off, the form says that reset is not available yet.
+
+Migration V14 adds the `password_reset_codes` table and `users.session_version`.
+
 ## Invoice records
 
 Centrix is for reporting and tracking maintenance issues. It does not take payments, which are arranged separately. Admins and super admins can record customer invoices linked to that customer's service ticket, and vendor bills. Admins can mark either as paid, or undo it, for their own tracking; customers are not shown this. Customers can view only their own invoices. Employee accounts do not have access to invoices.

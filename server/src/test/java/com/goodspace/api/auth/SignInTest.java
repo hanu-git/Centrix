@@ -134,13 +134,13 @@ class SignInTest extends ApiIntegrationTest {
     @Test
     void tokensThatTheServerDidNotIssueOrThatExpiredAreRefused() throws Exception {
         String email = customer().getEmail();
-        call(sessionWithToken(tokenService(JWT_SECRET, ONE_HOUR_MS).createToken(email)), GET, ME)
+        call(sessionWithToken(tokenService(JWT_SECRET, ONE_HOUR_MS).createToken(email, 0)), GET, ME)
                 .andExpect(status().isOk());
 
-        assertRefused(tokenService(JWT_SECRET, -ONE_HOUR_MS).createToken(email));
-        assertRefused(tokenService("some-other-signing-key-of-enough-length", ONE_HOUR_MS).createToken(email));
+        assertRefused(tokenService(JWT_SECRET, -ONE_HOUR_MS).createToken(email, 0));
+        assertRefused(tokenService("some-other-signing-key-of-enough-length", ONE_HOUR_MS).createToken(email, 0));
         assertRefused(Jwts.builder().subject(email).compact()); // Unsigned, "alg": "none"
-        assertRefused(tokenService(JWT_SECRET, ONE_HOUR_MS).createToken(uniqueEmail("deleted")));
+        assertRefused(tokenService(JWT_SECRET, ONE_HOUR_MS).createToken(uniqueEmail("deleted"), 0));
         assertRefused("not-a-token");
     }
 

@@ -28,7 +28,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -50,7 +49,7 @@ class NotificationSenderTest {
     @Autowired private UserRepository users;
     @Autowired private NotificationOutboxRepository notifications;
     @Autowired private NotificationSender sender;
-    @Autowired private JavaMailSender mailSender;
+    @Autowired private Mailer mailer;
     @Autowired private TransactionTemplate transactions;
     @Autowired private JdbcTemplate jdbc;
 
@@ -208,7 +207,7 @@ class NotificationSenderTest {
         MailSettings unconfigured = new MailSettings(
                 "", smtpPort, "", "", "", "", MailSettings.Security.NONE, MAX_ATTEMPTS, Duration.ofHours(24));
 
-        new NotificationSender(notifications, mailSender, unconfigured, transactions).sendDue();
+        new NotificationSender(notifications, mailer, unconfigured, transactions).sendDue();
 
         NotificationOutbox row = onlyRow();
         assertEquals(DeliveryStatus.PENDING, row.getDeliveryStatus());

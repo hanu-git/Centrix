@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { request } from "./api.js";
 import { useDialogDismiss } from "./mobile.js";
+import { PasswordResetDialog } from "./PasswordReset.jsx";
 
 const PRIVACY_POLICY_URL = import.meta.env.VITE_PRIVACY_POLICY_URL;
 
@@ -70,7 +71,8 @@ function DeleteAccountDialog({ user, onClose, onDeleted }) {
   );
 }
 
-export function AccountPanel({ user, onDeleted }) {
+export function AccountPanel({ user, onDeleted, onPasswordReset }) {
+  const [resettingPassword, setResettingPassword] = useState(false);
   const [deleting, setDeleting] = useState(isDeletionLink);
 
   function closeDialog() {
@@ -86,8 +88,10 @@ export function AccountPanel({ user, onDeleted }) {
       </div>
       <div className="account-actions">
         <PrivacyPolicyLink />
+        <button className="small-button" onClick={() => setResettingPassword(true)} type="button">Reset password</button>
         <button className="small-button danger-button" onClick={() => setDeleting(true)} type="button">Delete account</button>
       </div>
+      {resettingPassword && <PasswordResetDialog email={user.email} onClose={() => setResettingPassword(false)} onDone={onPasswordReset} />}
       {deleting && <DeleteAccountDialog user={user} onClose={closeDialog} onDeleted={onDeleted} />}
     </section>
   );

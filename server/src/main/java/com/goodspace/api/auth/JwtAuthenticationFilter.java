@@ -1,5 +1,6 @@
 package com.goodspace.api.auth;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -30,9 +31,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = sessionCookie.read(request).orElse(null);
         if (token != null) {
             try {
-                String email = jwtService.parseToken(token).getSubject();
+                Claims claims = jwtService.parseToken(token);
+                String email = claims.getSubject();
                 var user = users.findByEmail(email).orElse(null);
-                if (user == null || user.getAccountStatus() == AccountStatus.REJECTED) {
+                if (user == null || user.getAccountStatus() == AccountStatus.REJECTED
+                        || user.getSessionVersion() != JwtService.sessionVersion(claims)) {
                     SecurityContextHolder.clearContext();
                     filterChain.doFilter(request, response);
                     return;

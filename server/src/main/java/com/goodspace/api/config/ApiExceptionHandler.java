@@ -23,6 +23,7 @@ public class ApiExceptionHandler {
                     case "email" -> "Enter a valid email address.";
                     case "password" -> "Password must be between 8 and 72 characters.";
                     case "passwordBytesValid" -> "Password must not exceed 72 UTF-8 bytes.";
+                    case "code" -> "Enter the 6-digit code from the email.";
                     case "name" -> "Name must be 1 to 80 characters.";
                     case "accountType" -> "Choose a residential community or corporate account.";
                     case "propertyName" -> "Property name is required and must be 120 characters or fewer.";

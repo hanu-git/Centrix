@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AccountPanel, isDeletionLink, PrivacyPolicyLink } from "./AccountPanel.jsx";
 import { downloadInvoiceDocument, request, uploadRequest } from "./api.js";
 import { useDialogDismiss } from "./mobile.js";
+import { PasswordResetForm } from "./PasswordReset.jsx";
 
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL ?? "";
 
@@ -96,11 +97,12 @@ function AccountTypeSelector({ value, onChange }) {
   );
 }
 
-function AuthForm({ onAuthenticated }) {
-  const [mode, setMode] = useState(() => isDeletionLink() ? "login" : "signup");
+/** After a password reset, resetEmail is the address to sign in with. */
+function AuthForm({ onAuthenticated, onPasswordReset, resetEmail }) {
+  const [mode, setMode] = useState(() => isDeletionLink() || resetEmail ? "login" : "signup");
   const [signupType, setSignupType] = useState("customer");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(resetEmail);
   const [password, setPassword] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [accountType, setAccountType] = useState("");
@@ -139,6 +141,18 @@ function AuthForm({ onAuthenticated }) {
     }
   }
 
+  if (mode === "forgot") {
+    return (
+      <section className="auth-card" aria-labelledby="form-title">
+        <div className="card-eyebrow"><span className="eyebrow-dot" /> ACCOUNT HELP</div>
+        <h1 id="form-title">Forgot your password?</h1>
+        <p className="form-intro reset-intro">Get a one-time code by email and choose a new password.</p>
+        <PasswordResetForm initialEmail={email} onDone={onPasswordReset} />
+        <div className="reset-links"><button className="text-action" onClick={() => { setMode("login"); setError(""); }} type="button">Back to sign in</button></div>
+      </section>
+    );
+  }
+
   return (
     <section className="auth-card" aria-labelledby="form-title">
       <div className="card-eyebrow"><span className="eyebrow-dot" /> A LITTLE SPACE FOR YOU</div>
@@ -158,6 +172,8 @@ function AuthForm({ onAuthenticated }) {
           <button className={signupType === "employee" ? "selected" : ""} onClick={() => { setSignupType("employee"); setError(""); }} type="button">Centrix employee</button>
         </div>
       )}
+
+      {resetEmail && !isSignup && <p className="form-success" role="status">Your new password is saved. Sign in with it below.</p>}
 
       <form className="auth-form" onSubmit={handleSubmit}>
         {isSignup && (
@@ -193,6 +209,7 @@ function AuthForm({ onAuthenticated }) {
           <span>Password</span>
           <input autoComplete={isSignup ? "new-password" : "current-password"} minLength="8" onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" required type="password" value={password} />
         </label>
+        {!isSignup && <button className="text-action forgot-password" onClick={() => setMode("forgot")} type="button">Forgot password?</button>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="submit-button" disabled={busy} type="submit">
           {busy ? "One moment…" : isEmployeeSignup ? "Request employee access" : isSignup ? "Create my account" : "Sign in"}
@@ -1477,6 +1494,7 @@ export default function App() {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [signOutError, setSignOutError] = useState("");
+  const [resetEmail, setResetEmail] = useState("");
 
   useEffect(() => {
     // Remove the login token that earlier versions kept in local storage.
@@ -1522,6 +1540,7 @@ export default function App() {
 
   async function signIn(profile) {
     setSignOutError("");
+    setResetEmail("");
     await loadTickets(profile);
     setUser(profile);
   }
@@ -1541,6 +1560,12 @@ export default function App() {
     setSignOutError("");
     setUser(null);
     setTickets([]);
+  }
+
+  /** The server has ended every session, so the next step is always the sign-in form. */
+  function showPasswordReset(email) {
+    showSignedOut();
+    setResetEmail(email);
   }
 
   async function savePropertyDetails(propertyDetails) {
@@ -1615,7 +1640,7 @@ export default function App() {
           ) : (
             <AccountTypeSetup onSave={savePropertyDetails} />
           )}
-          <AccountPanel user={user} onDeleted={showSignedOut} />
+          <AccountPanel user={user} onDeleted={showSignedOut} onPasswordReset={showPasswordReset} />
           <Footer />
         </div>
       ) : (
@@ -1641,7 +1666,7 @@ export default function App() {
               <div className="story-footer"><span>BUILDING CARE YOU CAN COUNT ON</span><span>01 — 01</span></div>
             </section>
             <div className="form-column">
-              <AuthForm onAuthenticated={signIn} />
+              <AuthForm key={resetEmail} onAuthenticated={signIn} onPasswordReset={showPasswordReset} resetEmail={resetEmail} />
               <PrivacyPolicyLink />
               <Footer />
             </div>

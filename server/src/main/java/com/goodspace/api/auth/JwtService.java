@@ -15,6 +15,8 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class JwtService {
+    private static final String SESSION_VERSION = "ver";
+
     private volatile SecretKey signingKey;
     private final long expirationMs;
 
@@ -34,10 +36,11 @@ public class JwtService {
         this.expirationMs = expirationMs;
     }
 
-    public String createToken(String email) {
+    public String createToken(String email, int sessionVersion) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(email)
+                .claim(SESSION_VERSION, sessionVersion)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(expirationMs)))
                 .signWith(signingKey())
@@ -46,6 +49,12 @@ public class JwtService {
 
     public Claims parseToken(String token) {
         return Jwts.parser().verifyWith(signingKey()).build().parseSignedClaims(token).getPayload();
+    }
+
+    /** Tokens issued before session versions existed count as version 0, which every account started with. */
+    static int sessionVersion(Claims claims) {
+        Integer version = claims.get(SESSION_VERSION, Integer.class);
+        return version == null ? 0 : version;
     }
 
     private SecretKey signingKey() {

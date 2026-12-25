@@ -83,7 +83,7 @@ Neither address has a default, because new-ticket alerts to the support inbox co
 1. `centrixfacilities.com` is shown as verified in Resend.
 2. A test message sent to `support@centrixfacilities.com` from another mailbox arrives in your inbox.
 
-To show the support address in the app footer, set `VITE_SUPPORT_EMAIL=support@centrixfacilities.com` when building the client for the production website, `app.centrixfacilities.com`.
+To show the support address in the app footer, set `VITE_SUPPORT_EMAIL=support@centrixfacilities.com` when building the client for the production website, `centrixfacilities.com`.
 
 The startup log says whether email is on, or which variables are missing. Failed sends are retried after 1 minute, 5 minutes, 30 minutes, and then every 2 hours, up to the limit. Each row records its status (`PENDING`, `SENDING`, `SENT`, `FAILED`, or `EXPIRED`), attempts, sent time, and last error, which admins can see in the notification outbox. `SENT` means the mail server accepted the message, not that it reached the inbox. If the API stops in the middle of a send, that email can be sent twice. Migration V13 adds the delivery columns.
 
@@ -161,27 +161,27 @@ Keep the `.jks` file and its passwords in a password manager, with a second copy
 
 ### Account deletion
 
-Everyone can delete their own account under **Your account** at the bottom of the page. `<website>/#delete-account` leads straight there, and is the link to give Google Play. Deletion erases the person's name, email, phone and property, and for customers also the text, messages and notification emails on their tickets. An anonymous record of each ticket stays: service, dates, status, rating and who was assigned. Every record that refers to the person, such as ticket notes, assignments, attendance and invoices, then shows "Deleted user". Unfinished customer tickets are canceled. An employee's unfinished tickets become unassigned, emails to them or naming them to customers are erased, and their hours and notes stay without a name. The last super admin cannot delete their account. Payment references, payment screenshots and admin payment notes are erased too. Invoices, including their description and attached invoice file, stay as business records and may still name the customer.
+Everyone can delete their own account under **Your account** at the bottom of the page. `https://centrixfacilities.com/#delete-account` leads straight there, and is the link to give Google Play. Deletion erases the person's name, email, phone and property, and for customers also the text, messages and notification emails on their tickets. An anonymous record of each ticket stays: service, dates, status, rating and who was assigned. Every record that refers to the person, such as ticket notes, assignments, attendance and invoices, then shows "Deleted user". Unfinished customer tickets are canceled. An employee's unfinished tickets become unassigned, emails to them or naming them to customers are erased, and their hours and notes stay without a name. The last super admin cannot delete their account. Payment references, payment screenshots and admin payment notes are erased too. Invoices, including their description and attached invoice file, stay as business records and may still name the customer.
 
 ## Login security and production settings
 
 Signing in stores the login token in an `HttpOnly`, `SameSite=Strict` cookie that lasts 12 hours. Page scripts cannot read it, and it is not returned in the response body. Every write request (`POST`, `PUT`, `PATCH`), including login and signup, must also send a CSRF token; the frontend does this automatically. Signing out clears the cookie in that browser. It does not revoke a token that was already copied elsewhere, which stays valid until it expires.
 
-Production uses `https://app.centrixfacilities.com` for the website and `https://api.centrixfacilities.com` for the API. Both are settings, not fixed in the code.
+Production uses `https://centrixfacilities.com` for the website and `https://api.centrixfacilities.com` for the API. The website's earlier address, `https://app.centrixfacilities.com`, also still works. Both are settings, not fixed in the code.
 
 Set these on the API:
 
 | Variable | Value |
 | --- | --- |
 | `SPRING_PROFILES_ACTIVE` | `production`. Without it the API runs with the `local` profile: cookies are not HTTPS-only and logins end at each restart. |
-| `CENTRIX_ALLOWED_ORIGINS` | `https://app.centrixfacilities.com`, the exact address of the frontend. Separate several with commas; wildcards are not supported. Required outside the `local` profile, where it defaults to `http://localhost:5173`. |
+| `CENTRIX_ALLOWED_ORIGINS` | `https://centrixfacilities.com,https://app.centrixfacilities.com`, every exact address of the frontend, separated by commas. Remove the second one when it is retired. Wildcards are not supported. Required outside the `local` profile, where it defaults to `http://localhost:5173`. |
 | `JWT_SECRET` | A random secret of at least 32 bytes. Required outside the `local` profile. |
 
 Outside the `local` profile, cookies are sent only over HTTPS, so serve both apps over HTTPS.
 
 The frontend and the API must share a site, or browsers will not send the login cookie. Two ways work:
 
-- **Subdomains of one domain**, as in production. Build the frontend with `VITE_API_URL=https://api.centrixfacilities.com`.
+- **Addresses under one domain**, as in production. Build the frontend with `VITE_API_URL=https://api.centrixfacilities.com`.
 - **One address**, where the frontend host forwards `/api/*` to the API. Leave `VITE_API_URL` unset. `CENTRIX_ALLOWED_ORIGINS` is still required.
 
 Two separate `*.onrender.com` addresses do not share a site, so login fails there unless the frontend forwards `/api/*`.

@@ -161,6 +161,19 @@ The apps send API requests through the phone's own HTTP client, not the web view
 
 The app ID is `com.centrixfacilities.app`. It cannot change after the first store release. Raise `versionCode` and `versionName` in `client/android/app/build.gradle`, and the version and build number in Xcode, for every release.
 
+### Push notifications
+
+The Android app shows a notification for ticket updates: customers for progress on their requests, employees for tickets assigned to them, and admins for new tickets. Each one says only what happened, the ticket number and the service. Ticket emails are sent as before. iPhone and iPad notifications are not set up yet.
+
+They go through [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging) and need two files from the Firebase project:
+
+| File | Where it goes |
+| --- | --- |
+| `google-services.json`, from the Android app in the project settings | `client/android/app/`. It is not secret. Without it, the app builds and works but never asks to send notifications. Run `build:app` again after adding it. |
+| The private key, from **Project settings > Service accounts > Generate new private key** | Paste the whole file into the API's `CENTRIX_FIREBASE_CREDENTIALS` variable, then delete the file. **This one is secret.** Never commit it. Without it, no notifications are sent. |
+
+The startup log says whether push notifications are on. A phone is registered when someone signs in and allows notifications, and forgotten when they sign out, change their password or delete their account. Migration V15 adds the list of phones.
+
 ### Build for Google Play
 
 1. In a new terminal, run the commands above to build the pages and open Android Studio. Wait until it finishes syncing.
@@ -222,6 +235,7 @@ Write requests need the CSRF token in an `X-XSRF-TOKEN` header along with the AP
 - `POST /api/auth/logout` — clears the session cookie.
 - `GET /api/users/me` — the signed-in account.
 - `POST /api/users/me/delete` — `{ "password": "..." }`; deletes the signed-in account and clears the session cookie.
+- `POST /api/push-devices` and `POST /api/push-devices/remove` — `{ "token": "..." }`; starts or stops push notifications on a phone for the signed-in account.
 - `PUT /api/users/me/property-details` — save property type, name, and address for an existing account that has not completed its property details.
 - `POST/GET /api/tickets` and `GET /api/tickets/mine` — customer service requests and ticket history.
 - `GET/POST /api/tickets/{id}/conversation` — customer-visible ticket updates; replies to a pending update move the ticket to `IN_PROGRESS`.

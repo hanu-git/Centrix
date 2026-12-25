@@ -3,6 +3,7 @@ package com.goodspace.api.user;
 import com.goodspace.api.attendance.AttendanceRecord;
 import com.goodspace.api.attendance.AttendanceRecordRepository;
 import com.goodspace.api.notification.NotificationOutboxRepository;
+import com.goodspace.api.push.PushDevices;
 import com.goodspace.api.ticket.CustomerTicketFeedbackRepository;
 import com.goodspace.api.ticket.ServiceTicketRepository;
 import com.goodspace.api.ticket.TicketNoteRepository;
@@ -25,6 +26,7 @@ public class AccountDeletionService {
     private final TicketNoteRepository notes;
     private final CustomerTicketFeedbackRepository feedback;
     private final NotificationOutboxRepository notifications;
+    private final PushDevices pushDevices;
     private final AttendanceRecordRepository attendance;
     private final PaymentProofEraser paymentProofs;
     private final PasswordEncoder passwordEncoder;
@@ -35,6 +37,7 @@ public class AccountDeletionService {
             TicketNoteRepository notes,
             CustomerTicketFeedbackRepository feedback,
             NotificationOutboxRepository notifications,
+            PushDevices pushDevices,
             AttendanceRecordRepository attendance,
             PaymentProofEraser paymentProofs,
             PasswordEncoder passwordEncoder) {
@@ -43,6 +46,7 @@ public class AccountDeletionService {
         this.notes = notes;
         this.feedback = feedback;
         this.notifications = notifications;
+        this.pushDevices = pushDevices;
         this.attendance = attendance;
         this.paymentProofs = paymentProofs;
         this.passwordEncoder = passwordEncoder;
@@ -68,6 +72,7 @@ public class AccountDeletionService {
         if (user.getRole() != UserRole.CUSTOMER) {
             notifications.deleteContaining(TicketNotifications.introduction(user.getName()));
         }
+        pushDevices.removeAll(userId);
         tickets.eraseRequester(userId);
         tickets.unassignUnfinished(userId);
         paymentProofs.erase(userId);

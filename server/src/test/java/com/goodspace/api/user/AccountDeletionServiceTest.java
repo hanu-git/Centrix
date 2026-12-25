@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.goodspace.api.attendance.AttendanceRecord;
 import com.goodspace.api.attendance.AttendanceRecordRepository;
 import com.goodspace.api.notification.NotificationOutboxRepository;
+import com.goodspace.api.push.PushDevices;
 import com.goodspace.api.ticket.CustomerTicketFeedbackRepository;
 import com.goodspace.api.ticket.ServiceTicketRepository;
 import com.goodspace.api.ticket.TicketNoteRepository;
@@ -30,10 +31,11 @@ class AccountDeletionServiceTest {
     private final TicketNoteRepository notes = mock(TicketNoteRepository.class);
     private final CustomerTicketFeedbackRepository feedback = mock(CustomerTicketFeedbackRepository.class);
     private final NotificationOutboxRepository notifications = mock(NotificationOutboxRepository.class);
+    private final PushDevices pushDevices = mock(PushDevices.class);
     private final AttendanceRecordRepository attendance = mock(AttendanceRecordRepository.class);
     private final PaymentProofEraser paymentProofs = mock(PaymentProofEraser.class);
     private final AccountDeletionService service = new AccountDeletionService(
-            users, tickets, notes, feedback, notifications, attendance, paymentProofs, encoder);
+            users, tickets, notes, feedback, notifications, pushDevices, attendance, paymentProofs, encoder);
     private User user;
 
     @BeforeEach
@@ -60,6 +62,7 @@ class AccountDeletionServiceTest {
         verify(notes).deleteForRequester(7L);
         verify(feedback).eraseTextBy(7L);
         verify(notifications).deleteForUser(7L, EMAIL);
+        verify(pushDevices).removeAll(7L);
         verify(paymentProofs).erase(7L);
     }
 

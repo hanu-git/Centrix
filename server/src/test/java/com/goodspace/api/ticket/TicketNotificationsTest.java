@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.goodspace.api.notification.MailSettings;
 import com.goodspace.api.notification.NotificationOutbox;
 import com.goodspace.api.notification.NotificationOutboxRepository;
+import com.goodspace.api.push.PushMessage;
 import com.goodspace.api.user.AccountStatus;
 import com.goodspace.api.user.AccountType;
 import com.goodspace.api.user.User;
@@ -32,6 +33,7 @@ class TicketNotificationsTest {
     private static final String ADMIN = "admin@centrix.test";
 
     private final List<NotificationOutbox> sent = new ArrayList<>();
+    private final List<PushMessage> pushed = new ArrayList<>();
     private final TicketNoteRepository notes = mock(TicketNoteRepository.class);
     private final ServiceTicketRepository tickets = mock(ServiceTicketRepository.class);
     private final UserRepository users = mock(UserRepository.class);
@@ -60,6 +62,19 @@ class TicketNotificationsTest {
         assertEmails(CUSTOMER + " Centrix request received: #7", SUPPORT + " New Centrix ticket: #7");
         assertTrue(body(0).contains("Questions? Write to " + SUPPORT));
         assertTrue(body(1).contains("Lift stuck"));
+    }
+
+    @Test
+    void phonesGetShortUpdatesWithoutPersonalDetails() {
+        when(users.findByRoleInAndAccountStatus(any(), any())).thenReturn(List.of(admin));
+        open();
+        service.assignEmployee(7, 2);
+        staffSet(TicketStatus.WAITING_FOR_USER_CONFIRMATION, "Is 5 pm fine?");
+        assertEquals(List.of(
+                new PushMessage(List.of(3L), 7, "New Centrix ticket", "Ticket #7: Lifts"),
+                new PushMessage(List.of(2L), 7, "Centrix ticket assigned", "Ticket #7: Lifts"),
+                new PushMessage(List.of(1L), 7, "Centrix request assigned", "Ticket #7: Lifts"),
+                new PushMessage(List.of(1L), 7, "Centrix needs your response", "Ticket #7: Lifts")), pushed);
     }
 
     @Test
@@ -216,7 +231,7 @@ class TicketNotificationsTest {
         when(feedback.findFirstByTicketIdOrderByCreatedAtDesc(anyLong())).thenReturn(Optional.empty());
         MailSettings settings = new MailSettings("", 587, "", "", "", supportAddress,
                 MailSettings.Security.STARTTLS, 5, Duration.ofHours(24));
-        return new TicketService(tickets, notes, feedback, users, new TicketNotifications(outbox, settings));
+        return new TicketService(tickets, notes, feedback, users, new TicketNotifications(outbox, settings, users, event -> pushed.add((PushMessage) event)));
     }
 
     private ServiceTicket stored(ServiceTicket ticket) {

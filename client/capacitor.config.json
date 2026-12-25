@@ -6,6 +6,11 @@
   "plugins": {
     "SystemBars": {
       "style": "LIGHT"
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "alert"
+      ]
     }
   }
 }

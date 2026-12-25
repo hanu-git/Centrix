@@ -56,8 +56,9 @@ function Brand() {
   return (
     <a className="brand" href="/" aria-label="Centrix home">
       <span className="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32" fill="none">
-          <path d="M16 4.5c1.7 5.2 4.3 7.8 11.5 11.5C20.3 19.7 17.7 22.3 16 27.5 14.3 22.3 11.7 19.7 4.5 16 11.7 12.3 14.3 9.7 16 4.5Z" fill="currentColor" />
+        <svg viewBox="0 0 100 100" fill="none">
+          <path d="M50 6.93 87.3 28.47V71.53L50 93.07 12.7 71.53V28.47Z" fill="currentColor" stroke="currentColor" strokeLinejoin="round" strokeWidth="12" />
+          <path d="M29.05 37.3 41.75 50 29.05 62.7M70.95 37.3 58.25 50 70.95 62.7M37.3 29.05 50 41.75 62.7 29.05M37.3 70.95 50 58.25 62.7 70.95" stroke="#fff" strokeLinecap="round" strokeWidth="5.2" />
         </svg>
       </span>
       <span>Centrix</span>

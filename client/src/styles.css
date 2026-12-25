@@ -20,7 +20,7 @@ button { cursor: pointer; }
 .page-shell { max-width: 1440px; min-height: 100vh; margin: 0 auto; padding: 0 7.1%; }
 .topbar { height: 100px; display: flex; align-items: center; justify-content: space-between; }
 .brand { display: inline-flex; gap: 9px; align-items: center; color: #293b31; text-decoration: none; font-size: 19px; font-weight: 700; letter-spacing: -0.8px; }
-.brand-mark { width: 31px; height: 31px; display: grid; place-items: center; color: #788f6d; }
+.brand-mark { width: 31px; height: 31px; display: grid; place-items: center; color: #245233; }
 .brand-mark svg { width: 31px; }
 .topbar-note { color: #8c928b; font-size: 11px; letter-spacing: .025em; }
 .topbar-note span { padding-left: 8px; color: #c19665; }

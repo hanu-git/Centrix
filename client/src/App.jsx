@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AccountPanel, isDeletionLink, PrivacyPolicyLink, TermsLink } from "./AccountPanel.jsx";
 import { downloadInvoiceDocument, request, uploadRequest } from "./api.js";
 import { useDialogDismiss } from "./mobile.js";
-import { forgetPhone, usePushNotifications } from "./push.js";
+import { removePhone, stopNotifications, usePushNotifications } from "./push.js";
 import { PasswordResetForm } from "./PasswordReset.jsx";
 
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL ?? "";
@@ -1576,13 +1576,14 @@ export default function App() {
 
   async function signOut() {
     // Only the server can clear the HttpOnly cookie, so stay signed in on screen if it could not.
-    await forgetPhone();
+    await removePhone();
     try {
       await request("/api/auth/logout", { method: "POST" });
     } catch {
       setSignOutError("You are still signed in because Centrix could not be reached. Please try signing out again.");
       return;
     }
+    await stopNotifications();
     showSignedOut();
   }
 

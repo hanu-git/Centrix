@@ -43,11 +43,15 @@ export function usePushNotifications(signedIn, { onReceived, onOpened }) {
   }, [signedIn]);
 }
 
-/** Call before signing out, while the server still knows who is asking. Being offline must not stop the sign-out. */
-export async function forgetPhone() {
+/** Call before signing out, while the server still knows who is asking. A failure must not stop the sign-out. */
+export async function removePhone() {
+  // The token is kept until the sign-out succeeds, so that trying again after being offline removes it too.
+  if (deviceToken) await request("/api/push-devices/remove", { method: "POST", body: { token: deviceToken } }).catch(() => {});
+}
+
+/** Call after signing out. Ends the token itself, so nothing arrives here even if the server could not remove it. */
+export async function stopNotifications() {
   if (!deviceToken) return;
-  const token = deviceToken;
   deviceToken = null;
-  await request("/api/push-devices/remove", { method: "POST", body: { token } }).catch(() => {});
   await PushNotifications.unregister().catch(() => {});
 }

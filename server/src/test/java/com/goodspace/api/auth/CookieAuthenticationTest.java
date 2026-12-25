@@ -119,7 +119,7 @@ class CookieAuthenticationTest {
     void tokensAreAcceptedOnlyFromAValidCookie() throws Exception {
         mvc.perform(get("/api/users/me")).andExpect(status().isForbidden());
         mvc.perform(get("/api/users/me").cookie(new Cookie(SESSION, "forged"))).andExpect(status().isForbidden());
-        mvc.perform(get("/api/users/me").header("Authorization", "Bearer " + jwtService.createToken(EMAIL)))
+        mvc.perform(get("/api/users/me").header("Authorization", "Bearer " + jwtService.createToken(EMAIL, 0)))
                 .andExpect(status().isForbidden());
     }
 
@@ -173,7 +173,7 @@ class CookieAuthenticationTest {
     }
 
     private Cookie session() {
-        return new Cookie(SESSION, jwtService.createToken(EMAIL));
+        return new Cookie(SESSION, jwtService.createToken(EMAIL, 0));
     }
 
     private MockHttpServletRequestBuilder withCsrf(MockHttpServletRequestBuilder request) {

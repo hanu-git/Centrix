@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.security.Principal;
 import java.time.Instant;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -30,6 +31,7 @@ public class UserController {
     }
 
     @PutMapping("/me/property-details")
+    @Transactional
     public UserProfile setPropertyDetails(Principal principal, @Valid @RequestBody PropertyDetailsRequest request) {
         User user = users.findByEmail(principal.getName())
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(

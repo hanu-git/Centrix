@@ -10,9 +10,12 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
+/** Updates write only the changed columns, so that a login during a password reset cannot restore the old password. */
 @Entity
+@DynamicUpdate
 @Table(name = "users")
 public class User {
     private static final String DELETED_DOMAIN = "@deleted.invalid";
@@ -62,6 +65,10 @@ public class User {
     @Column(name = "account_status", nullable = false, length = 20)
     private AccountStatus accountStatus = AccountStatus.APPROVED;
 
+    /** Login tokens carry this number and stop working when it changes. */
+    @Column(name = "session_version", nullable = false)
+    private int sessionVersion;
+
     protected User() {
     }
 
@@ -102,6 +109,16 @@ public class User {
 
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    /** Also signs the user out everywhere. */
+    public void changePassword(String newPasswordHash) {
+        passwordHash = newPasswordHash;
+        sessionVersion++;
+    }
+
+    public int getSessionVersion() {
+        return sessionVersion;
     }
 
     public AccountType getAccountType() {

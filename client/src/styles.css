@@ -306,3 +306,9 @@ button { cursor: pointer; }
   .request-modal { padding: 28px 20px; }.status-pill { align-self: flex-start; }
   .conversation-message-row { flex-wrap: wrap; }
 }
+
+.forgot-password { align-self: flex-start; margin-top: -4px; }
+.reset-intro { margin-bottom: 24px; }
+.reset-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+.auth-form + .reset-links { margin-top: 19px; }
+.reset-links .text-action:disabled { color: #92978f; text-decoration: none; cursor: default; }

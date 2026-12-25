@@ -1,7 +1,6 @@
 package com.goodspace.api.notification;
 
 import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -9,8 +8,6 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.mail.MailException;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -32,17 +29,17 @@ public class NotificationSender {
     };
 
     private final NotificationOutboxRepository notifications;
-    private final JavaMailSender mailSender;
+    private final Mailer mailer;
     private final MailSettings settings;
     private final TransactionTemplate transactions;
 
     public NotificationSender(
             NotificationOutboxRepository notifications,
-            JavaMailSender mailSender,
+            Mailer mailer,
             MailSettings settings,
             TransactionTemplate transactions) {
         this.notifications = notifications;
-        this.mailSender = mailSender;
+        this.mailer = mailer;
         this.settings = settings;
         this.transactions = transactions;
         if (settings.configured()) {
@@ -92,16 +89,7 @@ public class NotificationSender {
             return true;
         }
         try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
-            helper.setFrom(settings.from());
-            if (settings.hasSupportAddress()) {
-                helper.setReplyTo(settings.supportAddress());
-            }
-            helper.setTo(email.recipient());
-            helper.setSubject(email.subject());
-            helper.setText(email.body());
-            mailSender.send(message);
+            mailer.send(email.recipient(), email.subject(), email.body());
         } catch (MailException | MessagingException exception) {
             String error = describe(exception);
             boolean lastAttempt = email.attempt() >= settings.maxAttempts();

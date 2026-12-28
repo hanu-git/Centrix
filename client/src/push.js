@@ -3,8 +3,10 @@ import { PushNotifications } from "@capacitor/push-notifications";
 import { useEffect, useRef } from "react";
 import { request } from "./api.js";
 
+const PLATFORM = Capacitor.getPlatform();
 // Android crashes when it registers without Firebase's settings file, so vite.config.js checks that the file is there.
-const AVAILABLE = import.meta.env.VITE_PUSH_AVAILABLE === "true" && Capacitor.getPlatform() === "android";
+// iPhones and iPads get their notifications straight from Apple and need no file.
+const AVAILABLE = PLATFORM === "ios" || (PLATFORM === "android" && import.meta.env.VITE_PUSH_AVAILABLE === "true");
 
 let deviceToken = null;
 
@@ -12,8 +14,10 @@ async function register() {
   let { receive } = await PushNotifications.checkPermissions();
   if (receive.startsWith("prompt")) ({ receive } = await PushNotifications.requestPermissions());
   if (receive !== "granted") return;
-  // The server sends to this channel. Its name is what people see in the phone's settings.
-  await PushNotifications.createChannel({ id: "ticket-updates", name: "Ticket updates", importance: 4 });
+  if (PLATFORM === "android") {
+    // The server sends to this channel. Its name is what people see in the phone's settings.
+    await PushNotifications.createChannel({ id: "ticket-updates", name: "Ticket updates", importance: 4 });
+  }
   await PushNotifications.register();
 }
 
@@ -29,7 +33,7 @@ export function usePushNotifications(signedIn, { onReceived, onOpened }) {
     const listeners = [
       PushNotifications.addListener("registration", ({ value }) => {
         deviceToken = value;
-        request("/api/push-devices", { method: "POST", body: { token: value } })
+        request("/api/push-devices", { method: "POST", body: { token: value, platform: PLATFORM } })
           .catch((error) => console.warn("This phone could not be registered for notifications.", error.message));
       }),
       PushNotifications.addListener("registrationError", ({ error }) => console.warn("Notifications are unavailable.", error)),

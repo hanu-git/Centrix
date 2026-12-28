@@ -2,6 +2,7 @@ package com.goodspace.api.push;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.http.HttpMethod.PATCH;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -80,6 +81,39 @@ class PushNotificationsTest extends ApiIntegrationTest {
     }
 
     @Test
+    void statusChangesReachAdminsButNotTheAdminWhoMadeThem() throws Exception {
+        User employee = employee();
+        RequestPostProcessor employeeSession = signIn(employee);
+        RequestPostProcessor customer = signIn(customer());
+        RequestPostProcessor admin = signIn(admin());
+        RequestPostProcessor otherAdmin = signIn(admin());
+        String adminPhone = register(admin);
+        String otherAdminPhone = register(otherAdmin);
+        long ticketId = openTicket(customer);
+        call(admin, POST, "/api/admin/tickets/" + ticketId + "/assign", Map.of("employeeId", employee.getId()))
+                .andExpect(status().isOk());
+
+        call(employeeSession, PATCH, "/api/employee/tickets/" + ticketId + "/status", Map.of("status", "IN_PROGRESS"))
+                .andExpect(status().isOk());
+        await().until(() -> titles(adminPhone).contains("Centrix ticket in progress")
+                && titles(otherAdminPhone).contains("Centrix ticket in progress"));
+
+        call(admin, PATCH, "/api/admin/tickets/" + ticketId + "/status", Map.of("status", "COMPLETED"))
+                .andExpect(status().isOk());
+        await().until(() -> titles(otherAdminPhone).contains("Centrix ticket completed"));
+        assertThat(titles(adminPhone)).doesNotContain("Centrix ticket completed");
+
+        call(customer, POST, "/api/tickets/" + ticketId + "/completion",
+                Map.of("action", "REOPENED", "feedback", "Still broken"))
+                .andExpect(status().is2xxSuccessful());
+        await().until(() -> titles(adminPhone).contains("Centrix ticket reopened"));
+    }
+
+    private static List<String> titles(String phone) {
+        return sentTo(phone).stream().map(PushNotificationsTest::title).toList();
+    }
+
+    @Test
     void aPhoneFollowsWhoeverSignedInLastAndStopsAtSignOut() throws Exception {
         User first = customer();
         User second = customer();
@@ -98,7 +132,7 @@ class PushNotificationsTest extends ApiIntegrationTest {
     void aPhoneWithoutTheAppIsForgotten() throws Exception {
         User admin = admin();
         String gone = "gone-" + UUID.randomUUID();
-        devices.register(admin.getId(), gone);
+        devices.register(admin.getId(), gone, PushService.FIREBASE);
 
         openTicket(signIn(customer()));
 
@@ -120,7 +154,7 @@ class PushNotificationsTest extends ApiIntegrationTest {
     void onlyTheMostRecentPhonesAreKept() {
         User customer = customer();
         List<String> phones = IntStream.range(0, 12).mapToObj(i -> i + "-" + UUID.randomUUID()).toList();
-        phones.forEach(phone -> devices.register(customer.getId(), phone));
+        phones.forEach(phone -> devices.register(customer.getId(), phone, PushService.FIREBASE));
 
         assertThat(devices.tokensOf(customer.getId())).containsExactlyInAnyOrderElementsOf(phones.subList(2, 12));
     }

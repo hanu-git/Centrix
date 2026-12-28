@@ -4,6 +4,7 @@ import com.goodspace.api.user.User;
 import com.goodspace.api.user.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.security.Principal;
 import org.springframework.http.HttpStatus;
@@ -28,7 +29,9 @@ public class PushDeviceController {
     @PostMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void register(Principal principal, @Valid @RequestBody DeviceRequest request) {
-        devices.register(userId(principal), request.token());
+        // Apple's production server is tried first. ApnsClient moves phones with development builds to the sandbox.
+        PushService service = "ios".equals(request.platform()) ? PushService.APNS : PushService.FIREBASE;
+        devices.register(userId(principal), request.token(), service);
     }
 
     @PostMapping("/remove")
@@ -42,6 +45,9 @@ public class PushDeviceController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Account not found."));
     }
 
-    public record DeviceRequest(@NotBlank @Size(max = 512) String token) {
+    /** Android apps from before iPhone notifications send no platform. */
+    public record DeviceRequest(
+            @NotBlank @Size(max = 512) String token,
+            @Pattern(regexp = "android|ios") String platform) {
     }
 }

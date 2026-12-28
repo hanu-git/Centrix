@@ -1,5 +1,6 @@
 package com.goodspace.api.push;
 
+import com.goodspace.api.push.PushDevices.PushDevice;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,11 +17,13 @@ class PushSender {
 
     private final PushDevices devices;
     private final FirebaseClient firebase;
+    private final ApnsClient apns;
     private final ThreadPoolTaskExecutor background = new ThreadPoolTaskExecutor();
 
-    PushSender(PushDevices devices, FirebaseClient firebase) {
+    PushSender(PushDevices devices, FirebaseClient firebase, ApnsClient apns) {
         this.devices = devices;
         this.firebase = firebase;
+        this.apns = apns;
         background.setCorePoolSize(2);
         background.setQueueCapacity(500);
         background.setThreadNamePrefix("push-");
@@ -36,7 +39,7 @@ class PushSender {
 
     @TransactionalEventListener
     void send(PushMessage message) {
-        if (!firebase.configured()) {
+        if (!firebase.configured() && !apns.configured()) {
             return;
         }
         try {
@@ -47,15 +50,34 @@ class PushSender {
     }
 
     private void sendTo(long userId, PushMessage message) {
-        for (String token : devices.tokensOf(userId)) {
+        for (PushDevice device : devices.devicesOf(userId)) {
             try {
-                if (!firebase.send(token, message)) {
-                    devices.removeUnreachable(token);
+                if (device.service() == PushService.FIREBASE) {
+                    sendToAndroid(device, message);
+                } else {
+                    sendToApple(device, message);
                 }
-            } catch (RestClientException exception) {
+            } catch (RestClientException | ApnsClient.ApnsException exception) {
                 log.warn("Could not send a push notification about ticket {} to user {}: {}",
                         message.ticketId(), userId, exception.getMessage());
             }
+        }
+    }
+
+    private void sendToAndroid(PushDevice device, PushMessage message) {
+        if (firebase.configured() && !firebase.send(device.token(), message)) {
+            devices.removeUnreachable(device.token());
+        }
+    }
+
+    private void sendToApple(PushDevice device, PushMessage message) {
+        if (!apns.configured()) {
+            return;
+        }
+        switch (apns.send(device.token(), device.service(), message)) {
+            case DELIVERED -> { }
+            case DELIVERED_TO_SANDBOX -> devices.moveToSandbox(device.token());
+            case UNREACHABLE -> devices.removeUnreachable(device.token());
         }
     }
 }

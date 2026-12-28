@@ -821,7 +821,7 @@ function CustomerDashboard({ user, tickets, onTicketCreated, onTicketStatusChang
   );
 }
 
-function EmployeeDashboard({ user }) {
+function EmployeeDashboard({ user, updates }) {
   const [tickets, setTickets] = useState([]);
   const [conversations, setConversations] = useState({});
   const [attendance, setAttendance] = useState([]);
@@ -849,6 +849,11 @@ function EmployeeDashboard({ user }) {
   useEffect(() => {
     refresh().catch((loadError) => setError(loadError.message));
   }, []);
+
+  useEffect(() => {
+    // A notification arrived, such as a newly assigned ticket. A failed check keeps what is shown.
+    if (updates) refresh().catch(() => {});
+  }, [updates]);
 
   useEffect(() => {
     if (!tickets.length) return undefined;
@@ -1250,7 +1255,7 @@ function AdminInvoices() {
   );
 }
 
-function AdminDashboard() {
+function AdminDashboard({ updates }) {
   const [dashboard, setDashboard] = useState(null);
   const [tickets, setTickets] = useState([]);
   const [conversations, setConversations] = useState({});
@@ -1287,6 +1292,24 @@ function AdminDashboard() {
   useEffect(() => {
     refresh().catch((loadError) => setError(loadError.message));
   }, []);
+
+  useEffect(() => {
+    // Employees and customers change tickets too, so the page checks for changes while it is on screen, when it
+    // comes back to the front, and when a notification arrives. A failed check keeps what is shown.
+    const update = () => {
+      if (document.visibilityState === "visible") refresh().catch(() => {});
+    };
+    const intervalId = window.setInterval(update, 15000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (updates) refresh().catch(() => {});
+  }, [updates]);
 
   async function act(path, options = {}) {
     setError("");
@@ -1499,6 +1522,7 @@ export default function App() {
   const [signOutError, setSignOutError] = useState("");
   const [resetEmail, setResetEmail] = useState("");
   const [staffRefresh, setStaffRefresh] = useState(0);
+  const [staffUpdates, setStaffUpdates] = useState(0);
   const isPendingEmployee = user?.role === "EMPLOYEE" && user?.accountStatus === "PENDING";
 
   usePushNotifications(Boolean(user) && !isPendingEmployee, { onReceived: refreshTickets, onOpened: openTicket });
@@ -1545,9 +1569,15 @@ export default function App() {
     }
   }
 
-  /** Updates a customer's list after a notification. Unlike loadTickets, it keeps the current list if it fails. */
+  /**
+   * Updates the page after a notification. Unlike loadTickets, it keeps a customer's current list if it fails.
+   * Staff pages load their own data, so they are told to check again.
+   */
   async function refreshTickets() {
-    if (user.role !== "CUSTOMER") return;
+    if (user.role !== "CUSTOMER") {
+      setStaffUpdates((count) => count + 1);
+      return;
+    }
     try {
       setTickets(await request("/api/tickets/mine"));
     } catch {
@@ -1639,7 +1669,7 @@ export default function App() {
     <main className="page-shell">
       <header className="topbar">
         <Brand />
-        <span className="topbar-note">{user ? (ACCOUNT_TYPES[user.accountType] ?? "Property services") : "Building care, made simple"} <span aria-hidden="true">✳</span></span>
+        <span className="topbar-note">{user ? (ACCOUNT_TYPES[user.accountType] ?? "Property services") : "Building care, made simple"}</span>
         {user && <button className="header-signout" onClick={signOut} type="button">Sign out <span aria-hidden="true">↗</span></button>}
       </header>
       {signOutError && <p className="form-error page-error" role="alert">{signOutError}</p>}
@@ -1654,9 +1684,9 @@ export default function App() {
               <p className="form-intro">Your Centrix employee account is awaiting admin approval. You’ll be able to access assigned tickets and attendance after approval.</p>
             </section>
           ) : user.role === "ADMIN" || user.role === "SUPER_ADMIN" ? (
-            <AdminDashboard key={staffRefresh} />
+            <AdminDashboard key={staffRefresh} updates={staffUpdates} />
           ) : user.role === "EMPLOYEE" ? (
-            <EmployeeDashboard key={staffRefresh} user={user} />
+            <EmployeeDashboard key={staffRefresh} user={user} updates={staffUpdates} />
           ) : user.accountType && user.propertyName && user.propertyAddress ? (
             <CustomerDashboard
               user={user}
@@ -1689,7 +1719,6 @@ export default function App() {
                 <div className="flower flower-one"><i /><b /></div>
                 <div className="flower flower-two"><i /><b /></div>
                 <div className="flower flower-three"><i /><b /></div>
-                <div className="tiny-spark spark-one">✳</div><div className="tiny-spark spark-two">✳</div>
                 <div className="floating-note"><span>✦</span> Care for every corner</div>
               </div>
               <div className="story-footer"><span>BUILDING CARE YOU CAN COUNT ON</span><span>01 — 01</span></div>

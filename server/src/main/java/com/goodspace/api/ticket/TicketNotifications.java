@@ -57,7 +57,16 @@ public class TicketNotifications {
         return employeeName + " from Centrix is now looking after your request.";
     }
 
-    void statusChangedByStaff(ServiceTicket ticket) {
+    /** Tells the customer, and the other admins' phones, so that every admin page shows the change. */
+    void statusChangedByStaff(ServiceTicket ticket, User changedBy) {
+        pushToAdmins(ticket, switch (ticket.getStatus()) {
+            case OPEN -> "Centrix ticket reopened";
+            case IN_PROGRESS -> "Centrix ticket in progress";
+            case WAITING_FOR_USER_CONFIRMATION -> "Centrix ticket waiting for customer";
+            case COMPLETED -> "Centrix ticket completed";
+            case REJECTED -> "Centrix ticket rejected";
+            case CANCELED -> "Centrix ticket canceled";
+        }, changedBy);
         switch (ticket.getStatus()) {
             case OPEN -> { }
             case IN_PROGRESS -> toCustomer(ticket, "Centrix request in progress", "Work on your request is in progress.");
@@ -74,20 +83,33 @@ public class TicketNotifications {
     }
 
     void customerReplied(ServiceTicket ticket, String reply) {
-        toStaff(ticket, "Centrix customer replied", "The customer replied:\n\n" + reply);
+        fromCustomer(ticket, "Centrix customer replied", "The customer replied:\n\n" + reply);
     }
 
     void customerConfirmed(ServiceTicket ticket, String feedback) {
-        toStaff(ticket, "Centrix ticket confirmed", "The customer confirmed the work and rated it "
+        fromCustomer(ticket, "Centrix ticket confirmed", "The customer confirmed the work and rated it "
                 + ticket.getCustomerRating() + " out of 5." + (feedback == null ? "" : "\n\nFeedback: " + feedback));
     }
 
     void customerReopened(ServiceTicket ticket, String feedback) {
-        toStaff(ticket, "Centrix ticket reopened", "The customer reopened this ticket:\n\n" + feedback);
+        fromCustomer(ticket, "Centrix ticket reopened", "The customer reopened this ticket:\n\n" + feedback);
     }
 
     void customerCanceled(ServiceTicket ticket) {
-        toStaff(ticket, "Centrix ticket canceled", "The customer canceled this ticket. No more work is needed.");
+        fromCustomer(ticket, "Centrix ticket canceled", "The customer canceled this ticket. No more work is needed.");
+    }
+
+    /** Each of these changes the ticket's status, so admins' phones hear about it as well as the assigned employee. */
+    private void fromCustomer(ServiceTicket ticket, String subject, String message) {
+        toStaff(ticket, subject, message);
+        if (hasActiveEmployee(ticket)) {
+            // Otherwise toStaff has already told the admins.
+            pushToAdmins(ticket, subject, null);
+        }
+    }
+
+    private static boolean hasActiveEmployee(ServiceTicket ticket) {
+        return ticket.getAssignedEmployee() != null && !ticket.getAssignedEmployee().isDeleted();
     }
 
     private void toCustomer(ServiceTicket ticket, String subject, String message) {
@@ -111,10 +133,10 @@ public class TicketNotifications {
 
     /** Tells the assigned employee, or support when nobody is assigned or that account was deleted. */
     private void toStaff(ServiceTicket ticket, String subject, String message) {
-        User employee = ticket.getAssignedEmployee();
-        if (employee == null || employee.isDeleted()) {
+        if (!hasActiveEmployee(ticket)) {
             toSupport(ticket, subject, message);
         } else {
+            User employee = ticket.getAssignedEmployee();
             add(ticket, employee.getEmail(), subject, message);
             push(ticket, List.of(employee), subject);
         }
@@ -125,8 +147,18 @@ public class TicketNotifications {
         if (settings.hasSupportAddress()) {
             add(ticket, settings.supportAddress(), subject, message);
         }
-        push(ticket, users.findByRoleInAndAccountStatus(
-                List.of(UserRole.ADMIN, UserRole.SUPER_ADMIN), AccountStatus.APPROVED), subject);
+        pushToAdmins(ticket, subject, null);
+    }
+
+    /** Notifies admins' phones, except the admin who made the change. Admins get no extra email for this. */
+    private void pushToAdmins(ServiceTicket ticket, String title, User except) {
+        List<User> admins = users.findByRoleInAndAccountStatus(
+                        List.of(UserRole.ADMIN, UserRole.SUPER_ADMIN), AccountStatus.APPROVED).stream()
+                .filter(admin -> except == null || !admin.getId().equals(except.getId()))
+                .toList();
+        if (!admins.isEmpty()) {
+            push(ticket, admins, title);
+        }
     }
 
     private void add(ServiceTicket ticket, String recipient, String subject, String body) {

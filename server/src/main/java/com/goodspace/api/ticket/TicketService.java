@@ -85,14 +85,14 @@ public class TicketService {
             ServiceTicket saved = tickets.saveAndFlush(ticket);
             notes.saveAndFlush(new TicketNote(
                     saved, actor, customerMessage, true, saved.getStatus(), true, null));
-            notifications.statusChangedByStaff(saved);
+            notifications.statusChangedByStaff(saved, actor);
             return view(saved);
         }
         boolean changed = ticket.getStatus() != request.status();
         ticket.setStatus(request.status());
         ServiceTicket saved = tickets.save(ticket);
         if (changed) {
-            notifications.statusChangedByStaff(saved);
+            notifications.statusChangedByStaff(saved, actor);
         }
         return view(saved);
     }

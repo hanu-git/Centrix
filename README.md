@@ -163,16 +163,36 @@ The app ID is `com.centrixfacilities.app`. It cannot change after the first stor
 
 ### Push notifications
 
-The Android app shows a notification for ticket updates: customers for progress on their requests, employees for tickets assigned to them, and admins for new tickets. Each one says only what happened, the ticket number and the service. Ticket emails are sent as before. iPhone and iPad notifications are not set up yet.
+The Android, iPhone and iPad apps show a notification for ticket updates: customers for progress on their requests, employees for tickets assigned to them, and admins for new tickets and every status change, whether staff or the customer made it. The admin who changed a status isn't notified about it, and admins get no extra email for status changes. Each one says only what happened, the ticket number and the service. Ticket emails are sent as before.
 
-They go through [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging) and need two files from the Firebase project:
+The admin page also checks for changes every 15 seconds while it is on screen, when the app or browser tab comes back to the front, and when a notification arrives, so it shows status changes made elsewhere without reloading.
+
+#### Android
+
+Android notifications go through [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging) and need two files from the Firebase project:
 
 | File | Where it goes |
 | --- | --- |
 | `google-services.json`, from the Android app in the project settings | `client/android/app/`. It is not secret. Without it, the app builds and works but never asks to send notifications. Run `build:app` again after adding it. |
 | The private key, from **Project settings > Service accounts > Generate new private key** | Paste the whole file into the API's `CENTRIX_FIREBASE_CREDENTIALS` variable, then delete the file. **This one is secret.** Never commit it. Without it, no notifications are sent. |
 
-The startup log says whether push notifications are on. A phone is registered when someone signs in and allows notifications, and forgotten when they sign out, change their password or delete their account. Migration V15 adds the list of phones.
+#### iPhone and iPad
+
+iPhone and iPad notifications come straight from the [Apple Push Notification service](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns) and don't use Firebase. They need a key from the Apple Developer site: under **Certificates, IDs & Profiles > Keys**, add a key with **Apple Push Notifications service (APNs)** ticked, download the `.p8` file and note its Key ID. The file can be downloaded only once, so keep it in a password manager. **It is secret.** Never commit it. Then set these on the API:
+
+| Variable | Value |
+| --- | --- |
+| `CENTRIX_APNS_KEY` | The whole text of the `.p8` file, including the `BEGIN` and `END` lines |
+| `CENTRIX_APNS_KEY_ID` | The key's 10-character Key ID |
+| `CENTRIX_APNS_TEAM_ID` | The Apple Developer team ID, `88YRM4968U` |
+
+Without all three, no iPhone or iPad notifications are sent. Locally, for example, `export CENTRIX_APNS_KEY="$(cat ~/path/to/AuthKey_XXXXXXXXXX.p8)"` before starting the API.
+
+The iOS app has the Push Notifications capability (`client/ios/App/App/App.entitlements`). Apps run from Xcode get their notifications from Apple's development (sandbox) server, and TestFlight and App Store apps from the production server. The API tries production first, and moves a phone to the sandbox when production doesn't know it, so no setting is needed for either. The simulator on a Mac with Apple silicon can receive them too.
+
+#### Both
+
+The startup log says whether Android, and iPhone and iPad, notifications are on. A phone is registered when someone signs in and allows notifications, and forgotten when they sign out, change their password or delete their account, or when Firebase or Apple reports that the app was removed. Migration V15 adds the list of phones, and V16 records which service delivers to each.
 
 ### Build for Google Play
 

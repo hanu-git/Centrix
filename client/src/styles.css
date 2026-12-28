@@ -23,7 +23,6 @@ button { cursor: pointer; }
 .brand-mark { width: 31px; height: 31px; display: grid; place-items: center; color: #245233; }
 .brand-mark svg { width: 31px; }
 .topbar-note { color: #8c928b; font-size: 11px; letter-spacing: .025em; }
-.topbar-note span { padding-left: 8px; color: #c19665; }
 .main-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(390px, .82fr); align-items: center; gap: clamp(52px, 8.5vw, 130px); padding: 22px 4.5% 40px; }
 .story-panel { min-height: 620px; position: relative; overflow: hidden; border-radius: 6px; background: #e8eee6; display: flex; flex-direction: column; justify-content: space-between; padding: 55px 50px 27px; }
 .story-copy { position: relative; z-index: 1; }
@@ -48,7 +47,6 @@ button { cursor: pointer; }
 .flower i { position: absolute; width: 15px; height: 15px; left: -6px; top: -10px; border-radius: 50%; background: #f0dfc0; }
 .flower b { position: absolute; width: 5px; height: 5px; left: -1px; top: -5px; border-radius: 50%; background: #c49a63; }
 .flower-one { left: 23%; transform: rotate(-8deg); }.flower-two { left: 74%; bottom: 26px; transform: rotate(13deg) scale(1.2); }.flower-three { left: 84%; bottom: 36px; transform: rotate(-5deg) scale(.8); }
-.tiny-spark { position: absolute; color: #879777; font-size: 14px; }.spark-one { left: 26%; top: 29%; }.spark-two { right: 22%; top: 23%; font-size: 10px; }
 .floating-note { position: absolute; z-index: 4; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; padding: 10px 15px; border: 1px solid rgba(255,255,255,.55); border-radius: 4px; background: rgba(255,255,255,.58); color: #657160; font-size: 10px; box-shadow: 0 5px 20px rgba(67,83,60,.06); backdrop-filter: blur(7px); }
 .floating-note span { color: #bd9966; }
 .story-footer { position: relative; z-index: 4; display: flex; justify-content: space-between; color: #8a9686; font-size: 8px; letter-spacing: .13em; }
@@ -279,12 +277,20 @@ button { cursor: pointer; }
   .service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-lower-grid { grid-template-columns: 1fr; }
 }
+/* Tablet widths: the narrow story column wraps the headline onto more lines, so the
+   illustration follows the text in the flow instead of overlapping it at a fixed offset. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .illustration { position: relative; inset: auto; flex: 1 0 290px; margin: 24px -50px 0; }
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  .illustration { margin-inline: -35px; }
+}
 @media (max-width: 1000px) {
   .customer-home-grid { grid-template-columns: 1fr; }
   .customer-home-grid > .customer-requests { position: static; order: -1; max-height: none; overflow: visible; }
 }
 @media (max-width: 760px) {
-  .page-shell { padding: 0 22px; }.topbar { height: 76px; }.topbar-note { font-size: 0; }.topbar-note span { font-size: 13px; }
+  .page-shell { padding: 0 22px; }.topbar { height: 76px; }.topbar-note { font-size: 0; }
   .main-grid { display: flex; flex-direction: column; gap: 24px; padding: 8px 0 30px; }.story-panel { width: 100%; min-height: 310px; padding: 29px 27px 18px; }
   .story-copy h2 { margin-top: 18px; font-size: 50px; }.story-copy p { max-width: 260px; margin-top: 8px; }.illustration { inset: 130px 0 30px 35%; opacity: .88; }.sun-halo { width: 165px; height: 165px; top: 0; }.sun { width: 90px; height: 90px; top: 37px; }.hill { bottom: -151px; }.hill-front { bottom: -163px; }.flower-one { left: 14%; bottom: 20px; }.flower-two { left: 72%; bottom: 13px; }.flower-three { display: none; }.floating-note { bottom: 7px; padding: 7px 10px; font-size: 8px; }.story-footer { font-size: 7px; }
   .form-column { max-width: 440px; }.auth-card { padding: 31px 27px 24px; }.auth-card h1 { font-size: 25px; }.copyright { margin-top: 13px; }
